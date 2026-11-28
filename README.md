@@ -42,17 +42,14 @@ Versions before 1.4.0 needed LibProfessionDB. You can uninstall it (and Ace3 and
 
 ## Settings
 
-Click the minimap button, or open **Esc → Options → AddOns → Reagent Skill Tips**.
+Click the minimap button, or open **Esc → Options → AddOns → Reagent Skill Tips**. The settings are split into tabs, and the settings window shows a live preview of a tooltip while you change them (choose Silk Cloth, Light Feather or Small Furry Paw above it). Hover over a setting to see what it does.
 
-- Turn each profession on or off in the tooltips.
-- Show info in tooltips, only my own professions, reagent counts (x2), hide grey recipes, compact view (only icons until you hold Shift), hide skill numbers and mark known recipes.
-- Choose how many recipes are shown without Shift (1–30).
-- Background transparency (0–100%) of tooltips that show Reagent Skill Tips info: 0% is a fully solid background. Text, icons and the border stay fully visible.
-- Class spells: all classes, only your class, or off.
-- Show event quests (Darkmoon Faire).
-- Show or hide the minimap button.
+- **Tooltip**: show info in tooltips, compact view (only icons until you hold Shift), how many recipes are shown without Shift (1–30), reagent counts (x2), skill numbers, grey recipes and known recipes.
+- **Professions**: only my own professions, or turn each profession on or off.
+- **Classes and events**: class spells (Off, All classes or My class), and event quests (Darkmoon Faire).
+- **Appearance**: background transparency (0–100%) of tooltips that show Reagent Skill Tips info (0% is a fully solid background; text, icons and the border stay fully visible), and the minimap icon.
 
-Changes are saved when you click **Save**. Settings are saved per character.
+Changes are saved when you click **Save**. **Reset to defaults** sets everything back to the default values. Settings are saved per character.
 
 ## Commands
 
@@ -64,7 +61,7 @@ Changes are saved when you click **Save**. Settings are saved per character.
 | `/rst item <itemID or link>` | Print the info for an item in chat |
 | `/rst known` | Turn the check/cross marks on or off |
 | `/rst transparency <0-100>` | Set the background transparency of tooltips with reagent info |
-| `/rst classes [all \| mine \| off]` | Class spells in tooltips: all classes, only your class or off |
+| `/rst classes [all \| mine \| off]` | Class spells in tooltips: all classes, only your class or off (no word: on/off) |
 | `/rst events` | Turn the event quests (Darkmoon Faire) on or off |
 | `/rst status` | Check the recipe data, your skills and known recipes |
 | `/rst debug` | Show error messages in chat |

@@ -51,7 +51,8 @@ local DEFAULTS = {
     hideNumbers      = false, -- skjul de fire skill-tal
     showKnown        = true,  -- flueben ved kendte, kryds ved ukendte opskrifter
     tooltipTransparency = 0,  -- baggrundens gennemsigtighed i tooltips med reagent-info (0-100 %)
-    classSpells      = "all", -- class-spells i tooltippen: "all", "mine" eller "off"
+    showClassSpells  = true,  -- class-spells i tooltippen
+    onlyMyClass      = false, -- kun egen class (når class-spells vises)
     showEvents       = true,  -- event-quests (fx Darkmoon Faire) i tooltippen
     showMinimap      = true,  -- vis knappen ved minimap
     minimapAngle     = 220,   -- knappens placering rundt om minimap (grader)
@@ -554,7 +555,15 @@ local function AddReagentInfo(tooltip, itemID, forceExpanded)
 
     -- Opskrifter (professions) og class-spells, der bruger itemet
     local list = EnsureIndex() and index[itemID] or nil
-    local classMode = forceExpanded and "all" or S.classSpells
+    -- "all" = alle classes, "mine" = kun egen class, "off" = ingen class-spells
+    local classMode = "all"
+    if not forceExpanded then
+        if not S.showClassSpells then
+            classMode = "off"
+        elseif S.onlyMyClass then
+            classMode = "mine"
+        end
+    end
     local classUses = classMode ~= "off" and ClassUses(itemID) or nil
     local eventUses = (forceExpanded or S.showEvents) and EventUses(itemID) or nil
     if not list and not classUses and not eventUses then return false end
@@ -905,117 +914,6 @@ local function CopyTable(t)
     return c
 end
 
-local function CreateCheckbox(parent)
-    local ok, cb = pcall(CreateFrame, "CheckButton", nil, parent, "UICheckButtonTemplate")
-    if not ok or not cb then
-        cb = CreateFrame("CheckButton", nil, parent)
-        cb:SetNormalTexture("Interface\\Buttons\\UI-CheckBox-Up")
-        cb:SetPushedTexture("Interface\\Buttons\\UI-CheckBox-Down")
-        cb:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight", "ADD")
-        cb:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    end
-    cb:SetSize(24, 24)
-    return cb
-end
-
-local function CreateButton(parent, text, width)
-    local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
-    if not ok or not b then
-        b = CreateFrame("Button", nil, parent)
-        b:SetNormalFontObject("GameFontNormal")
-        b:SetHighlightFontObject("GameFontHighlight")
-    end
-    b:SetSize(width, 22)
-    b:SetText(text)
-    return b
-end
-
--- Vandret slider. Skabelonens egen titel bruges ikke (vi laver vores egen).
-local function CreateSlider(parent, width, minV, maxV, step)
-    local ok, s = pcall(CreateFrame, "Slider", nil, parent, "OptionsSliderTemplate")
-    if not ok or not s then
-        s = CreateFrame("Slider", nil, parent)
-        s:SetOrientation("HORIZONTAL")
-        s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-        local bg = s:CreateTexture(nil, "BACKGROUND")
-        bg:SetPoint("LEFT", 0, 0)
-        bg:SetPoint("RIGHT", 0, 0)
-        bg:SetHeight(6)
-        if bg.SetColorTexture then bg:SetColorTexture(0, 0, 0, 0.6) else bg:SetTexture(0, 0, 0, 0.6) end
-        s:EnableMouse(true)
-    end
-    s:SetSize(width, 17)
-    s:SetMinMaxValues(minV, maxV)
-    s:SetValueStep(step)
-    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
-    if s.Text and s.Text.SetText then s.Text:SetText("") end
-    if s.Low and s.Low.SetText then s.Low:SetText(minV .. "%") end
-    if s.High and s.High.SetText then s.High:SetText(maxV .. "%") end
-    return s
-end
-
--- Dropdown med faste valg: choices = { { value = ..., text = ... }, ... }.
--- Nyere klienter har "WowStyle1DropdownTemplate" (menu-API), ældre
--- "UIDropDownMenuTemplate". Findes ingen af dem, bliver det en knap, der
--- skifter mellem valgene. Returnerer { frame, xOffset, Refresh }.
-local dropdownCount = 0
-local function CreateChoiceDropdown(parent, width, choices, getValue, setValue)
-    local function TextOf(v)
-        for _, c in ipairs(choices) do
-            if c.value == v then return c.text end
-        end
-        return ""
-    end
-
-    -- Ny menu-API
-    local ok, dd = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-    if ok and dd and dd.SetupMenu then
-        dd:SetWidth(width)
-        dd:SetupMenu(function(_, root)
-            for _, c in ipairs(choices) do
-                root:CreateRadio(c.text,
-                    function() return getValue() == c.value end,
-                    function() setValue(c.value) end)
-            end
-        end)
-        return { frame = dd, xOffset = 0, Refresh = function() if dd.GenerateMenu then dd:GenerateMenu() end end }
-    elseif ok and dd and dd.Hide then
-        dd:Hide()   -- rammetypen fandtes, men ikke skabelonen
-    end
-
-    -- Ældre UIDropDownMenu (skal have et globalt navn)
-    if UIDropDownMenu_Initialize and UIDropDownMenu_AddButton then
-        dropdownCount = dropdownCount + 1
-        local okOld, old = pcall(CreateFrame, "Frame", "ReagentSkillTipsDropdown" .. dropdownCount, parent, "UIDropDownMenuTemplate")
-        if okOld and old then
-            if UIDropDownMenu_SetWidth then UIDropDownMenu_SetWidth(old, width - 30) end
-            UIDropDownMenu_Initialize(old, function(_, level)
-                for _, c in ipairs(choices) do
-                    local info = (UIDropDownMenu_CreateInfo and UIDropDownMenu_CreateInfo()) or {}
-                    info.text, info.value = c.text, c.value
-                    info.checked = getValue() == c.value
-                    info.func = function() setValue(c.value) end
-                    UIDropDownMenu_AddButton(info, level)
-                end
-            end)
-            return { frame = old, xOffset = -16, Refresh = function()
-                if UIDropDownMenu_SetText then UIDropDownMenu_SetText(old, TextOf(getValue())) end
-            end }
-        end
-    end
-
-    -- Reserve: knap der skifter mellem valgene
-    local b = CreateButton(parent, "", width)
-    b:SetScript("OnClick", function()
-        local cur, nextValue = getValue(), choices[1].value
-        for i, c in ipairs(choices) do
-            if c.value == cur then nextValue = choices[i % #choices + 1].value end
-        end
-        setValue(nextValue)
-    end)
-    return { frame = b, xOffset = 0, Refresh = function() b:SetText(TextOf(getValue())) end }
-end
-
 ------------------------------------------------------------------------
 -- Minimap-knap
 ------------------------------------------------------------------------
@@ -1101,7 +999,10 @@ end
 
 ------------------------------------------------------------------------
 -- Indstillinger. Samme indhold bruges i popup-vinduet og under
--- Options -> AddOns. Ændringer gemmes først, når man trykker Save.
+-- Options -> AddOns. Moderne, fladt og kompakt design (skifer og stålblå)
+-- tegnet med ensfarvede flader: sidebar med faner, kort med kontakter,
+-- et segmenteret valg, egen slider og (i popup-vinduet) en forhåndsvisning
+-- af tooltippen. Ændringer gemmes først, når man trykker Save.
 ------------------------------------------------------------------------
 
 local function SettingsProfessions()
@@ -1117,44 +1018,45 @@ local function SettingsProfessions()
     return list, names
 end
 
--- Indstillinger i højre kolonne. 'invert' betyder, at checkboxen er
--- det modsatte af feltet (fx "Only my own professions" = not showUnlearned).
-local OPTION_CHECKS = {
-    { key = "enabled",       label = "Show info in tooltips",
-      tip = "Turn all Reagent Skill Tips lines in item tooltips on or off." },
-    { key = "showCounts",    label = "Show reagent counts (x2)",
-      tip = "Show how many of the item a recipe uses, when it is more than one." },
-    { key = "hideGrey",      label = "Hide grey recipes",
-      tip = "Hide recipes that give no skill-ups in your own professions. Hold Shift to see them." },
-    { key = "compact",       label = "Compact (Shift shows recipes)",
-      tip = "Show only the \"Reagent for\" line with the profession icons. Hold Shift while you hover over an item to see the recipes." },
-    { key = "hideNumbers",   label = "Hide skill numbers",
-      tip = "Show only the coloured recipe names, without the four skill levels." },
-    { key = "showEvents",    label = "Show event quests",
-      tip = "Show which event quests use the item, for example the Darkmoon Faire quests where you turn in items for prize tickets." },
-    { key = "showKnown",     label = "Mark known recipes",
-      tip = "Green check for recipes this character knows, red cross for recipes it does not know yet. Open each profession window once so the addon can see your recipes." },
+-- Kontakterne: tekst, forklaring (vises, når man holder musen over) og
+-- 'invert', når kontakten er det modsatte af feltet.
+local CHECKS = {
+    enabled = { label = "Show info in tooltips",
+        tip = "Turn all Reagent Skill Tips lines in item tooltips on or off." },
+    compact = { label = "Compact view",
+        tip = "Show only the \"Reagent for\" line with the icons. Hold Shift while you hover over an item to see the recipes." },
+    showCounts = { label = "Show reagent counts",
+        tip = "Show how many of the item a recipe, spell or quest uses (x2), when it is more than one." },
+    hideNumbers = { label = "Show skill numbers", invert = true,
+        tip = "Show the four skill levels (orange, yellow, green and grey) next to each recipe." },
+    hideGrey = { label = "Show grey recipes", invert = true,
+        tip = "When this is off, recipes that give no skill-ups in your own professions are hidden until you hold Shift." },
+    showKnown = { label = "Mark known recipes",
+        tip = "Green check for recipes this character knows, red cross for recipes it does not know yet. Open each profession window once so the addon can see your recipes." },
+    showUnlearned = { label = "Only my own professions", invert = true,
+        tip = "Show all professions this character has learned and no others. The list below is not used while this is on." },
+    showEvents = { label = "Show event quests",
+        tip = "Show which event quests use the item, for example the Darkmoon Faire quests where you turn in items for prize tickets." },
+    showMinimap = { label = "Show minimap icon",
+        tip = "Show the Reagent Skill Tips button at the minimap. You can always open the settings with /rst config." },
 }
 
--- "Only my own professions" ligger øverst i venstre kolonne
-local OWN_ONLY_LABEL = "Only my own professions"
-local OWN_ONLY_TIP = "Show all professions this character has learned and no others. The list below is not used while this is on."
-
 -- Felter der redigeres i vinduet (ud over de fravalgte professions)
-local SETTING_KEYS = { "showMinimap", "maxPerProfession", "showUnlearned", "tooltipTransparency", "classSpells" }
-for _, o in ipairs(OPTION_CHECKS) do SETTING_KEYS[#SETTING_KEYS + 1] = o.key end
+local SETTING_KEYS = {
+    "enabled", "compact", "showCounts", "hideNumbers", "hideGrey", "showKnown",
+    "showUnlearned", "showClassSpells", "onlyMyClass", "showEvents", "showMinimap",
+    "maxPerProfession", "tooltipTransparency",
+}
 
 local TRANSPARENCY_STEP = 5
 
--- Class-spells i tooltippen: knappen skifter i denne rækkefølge
-local CLASS_MODES = { "all", "mine", "off" }
-local CLASS_MODE_TEXT = { all = "All classes", mine = "Only my class", off = "Off" }
+-- Tekst til /rst classes og hjælpen
+local function ClassModeText()
+    if not S.showClassSpells then return "off" end
+    return S.onlyMyClass and "only my class" or "all classes"
+end
 
 local function NormValue(key, v)
-    if key == "classSpells" then
-        if CLASS_MODE_TEXT[v] then return v end
-        return DEFAULTS.classSpells
-    end
     if key == "maxPerProfession" then
         return math.max(1, math.min(MAX_LINES, math.floor(tonumber(v) or DEFAULTS.maxPerProfession)))
     end
@@ -1177,229 +1079,634 @@ local function AddHoverTip(widget, title, text)
     widget:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- Bygger checkboxe og knapper i 'parent' i to kolonner:
--- venstre = professions, højre = tooltip-indstillinger og minimap.
--- Returnerer et kontrol-objekt.
-local function BuildSettingsContent(parent, left, top, onSave, onCancel)
-    local ROW_H = 26
-    local COL_W = 250
-    local ctl = { checks = {}, options = {}, pending = { hidden = {}, values = {} } }
+local function SetColor(tex, r, g, b, a)
+    if tex.SetColorTexture then tex:SetColorTexture(r, g, b, a) else tex:SetTexture(r, g, b, a) end
+end
+
+-- Farver (skifer og stålblå)
+local C = {
+    bg       = { 0.106, 0.125, 0.153 },   -- #1b2027 vinduet
+    card     = { 0.137, 0.161, 0.196 },   -- #232932 kort
+    line     = { 0.184, 0.212, 0.259 },   -- #2f3642 streger, valgt fane
+    border   = { 0.220, 0.251, 0.302 },   -- #38404d kanter
+    side     = { 0.086, 0.102, 0.125 },   -- #161a20 forhåndsvisningens panel
+    acc      = { 0.357, 0.612, 0.965 },   -- #5b9cf6 stålblå accent
+    accTxt   = { 1, 1, 1 },               -- hvid tekst på accent (let at læse)
+    text     = { 0.906, 0.902, 0.886 },   -- #e7e6e2
+    muted    = { 0.545, 0.545, 0.580 },   -- #8b8b94
+    nav      = { 0.604, 0.604, 0.639 },   -- #9a9aa3 fane, ikke valgt
+    -- Kontakt slået fra. Lys nok til, at hele sporet kan ses mod kortet,
+    -- så kontakten ser lige stor ud, slået til og fra.
+    trackOff = { 0.290, 0.314, 0.361 },   -- #4a505c
+    knob     = { 1, 1, 1 },               -- knoppen er hvid i begge tilstande
+}
+
+local function Paint(tex, col, a) SetColor(tex, col[1], col[2], col[3], a or 1) end
+
+local function Fill(frame, layer, col, a, sub)
+    local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
+    Paint(t, col, a)
+    return t
+end
+
+-- Runde former bygges af Media/Round.tga (hvid cirkel med bløde kanter),
+-- farvet med SetVertexColor
+local ROUND = "Interface\\AddOns\\" .. (ADDON_NAME or "ReagentSkillTips") .. "\\Media\\Round"
+
+local function Circle(frame, size, col, layer, sub)
+    local t = frame:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+    t:SetTexture(ROUND)
+    t:SetSize(size, size)
+    t:SetVertexColor(col[1], col[2], col[3], 1)
+    return t
+end
+
+-- Afrundet rektangel: fire kvartcirkler i hjørnerne og tre flader imellem.
+-- 'inset' er afstanden til rammens kant (bruges til en kant + fyld indeni).
+-- Radius må højst være halvdelen af rammens højde.
+local function RoundRect(frame, col, radius, layer, sub, inset, alpha)
+    local r, i = radius, inset or 0
+    layer, sub = layer or "BACKGROUND", sub or 0
+    local obj = { parts = {} }
+    local function Add(tex, round) obj.parts[#obj.parts + 1] = { tex, round } end
+    local function Corner(point, l, rr, t, b, x, y)
+        local tex = frame:CreateTexture(nil, layer, nil, sub)
+        tex:SetTexture(ROUND)
+        tex:SetTexCoord(l, rr, t, b)
+        tex:SetSize(r, r)
+        tex:SetPoint(point, x, y)
+        Add(tex, true)
+    end
+    Corner("TOPLEFT",     0,   0.5, 0,   0.5,  i, -i)
+    Corner("TOPRIGHT",    0.5, 1,   0,   0.5, -i, -i)
+    Corner("BOTTOMLEFT",  0,   0.5, 0.5, 1,    i,  i)
+    Corner("BOTTOMRIGHT", 0.5, 1,   0.5, 1,   -i,  i)
+    local top = frame:CreateTexture(nil, layer, nil, sub)
+    top:SetPoint("TOPLEFT", i + r, -i); top:SetPoint("TOPRIGHT", -i - r, -i); top:SetHeight(r)
+    local bottom = frame:CreateTexture(nil, layer, nil, sub)
+    bottom:SetPoint("BOTTOMLEFT", i + r, i); bottom:SetPoint("BOTTOMRIGHT", -i - r, i); bottom:SetHeight(r)
+    local mid = frame:CreateTexture(nil, layer, nil, sub)
+    mid:SetPoint("TOPLEFT", i, -i - r); mid:SetPoint("BOTTOMRIGHT", -i, i + r)
+    Add(top, false); Add(bottom, false); Add(mid, false)
+    function obj:SetColor(c, a)
+        for _, p in ipairs(self.parts) do
+            if p[2] then p[1]:SetVertexColor(c[1], c[2], c[3], a or 1)
+            else SetColor(p[1], c[1], c[2], c[3], a or 1) end
+        end
+    end
+    function obj:Show() for _, p in ipairs(self.parts) do p[1]:Show() end end
+    function obj:Hide() for _, p in ipairs(self.parts) do p[1]:Hide() end end
+    obj:SetColor(col, alpha)
+    return obj
+end
+
+-- Afrundet flade med en 1 pixel kant i en anden farve
+local function RoundBox(frame, fill, edge, radius, layer)
+    RoundRect(frame, edge, radius, layer, 0)
+    return RoundRect(frame, fill, radius - 1, layer, 1, 1)
+end
+
+-- Tekst i WoW's egen skrift, men i den ønskede størrelse og farve
+local function Text(parent, size, col)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local font, _, flags = fs:GetFont()
+    if font and size then fs:SetFont(font, size, flags) end
+    fs:SetTextColor(col[1], col[2], col[3])
+    return fs
+end
+
+-- Kontakt (switch). onToggle(nyTilstand) kaldes ved klik.
+local function Switch(parent, onToggle)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(30, 16)
+    b.track = RoundRect(b, C.trackOff, 8, "ARTWORK")
+    b.knob = Circle(b, 12, C.knob, "OVERLAY")
+    function b:SetOn(on)
+        self.on = on and true or false
+        self.knob:ClearAllPoints()
+        if self.on then
+            self.track:SetColor(C.acc)
+            self.knob:SetPoint("RIGHT", -2, 0)
+        else
+            self.track:SetColor(C.trackOff)
+            self.knob:SetPoint("LEFT", 2, 0)
+        end
+    end
+    function b:SetUsable(usable)
+        self.usable = usable and true or false
+        self:SetAlpha(self.usable and 1 or 0.35)
+    end
+    b:SetScript("OnClick", function(self)
+        if self.usable == false then return end
+        onToggle(not self.on)
+    end)
+    b:SetOn(false)
+    return b
+end
+
+-- Flad knap. filled = accent-farvet hovedknap.
+local function FlatButton(parent, label, width, filled)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, 24)
+    if filled then
+        RoundRect(b, C.acc, 6)
+    else
+        RoundBox(b, C.bg, C.border, 6)
+    end
+    RoundRect(b, { 1, 1, 1 }, 6, "HIGHLIGHT", 0, 0, 0.08)
+    b.text = Text(b, 12, filled and C.accTxt or C.text)
+    b.text:SetPoint("CENTER")
+    b.text:SetText(label)
+    return b
+end
+
+-- Diskret tekstknap (fx "Reset to defaults", "All", "None")
+local function LinkButton(parent, label)
+    local b = CreateFrame("Button", nil, parent)
+    b.text = Text(b, 11, C.muted)
+    b.text:SetPoint("CENTER")
+    b.text:SetText(label)
+    b:SetSize(b.text:GetStringWidth() + 10, 18)
+    b:SetScript("OnEnter", function(self) self.text:SetTextColor(C.text[1], C.text[2], C.text[3]) end)
+    b:SetScript("OnLeave", function(self) self.text:SetTextColor(C.muted[1], C.muted[2], C.muted[3]) end)
+    return b
+end
+
+-- Segmenteret valg. choices = { { value, text }, ... }; onPick(value).
+local function Segmented(parent, choices, onPick)
+    local f = CreateFrame("Frame", nil, parent)
+    RoundRect(f, C.line, 6)
+    f.buttons = {}
+    local x = 2
+    for _, c in ipairs(choices) do
+        local b = CreateFrame("Button", nil, f)
+        b.bg = RoundRect(b, C.acc, 5, "ARTWORK")
+        b.bg:Hide()
+        b.text = Text(b, 11, C.nav)
+        b.text:SetPoint("CENTER")
+        b.text:SetText(c.text)
+        local w = math.floor(b.text:GetStringWidth() + 16)
+        b:SetSize(w, 18)
+        b:SetPoint("LEFT", x, 0)
+        x = x + w
+        b.value = c.value
+        b:SetScript("OnClick", function(self) onPick(self.value) end)
+        f.buttons[#f.buttons + 1] = b
+    end
+    f:SetSize(x + 2, 22)
+    function f:Select(value)
+        for _, b in ipairs(self.buttons) do
+            if b.value == value then
+                b.bg:Show(); b.text:SetTextColor(C.accTxt[1], C.accTxt[2], C.accTxt[3])
+            else
+                b.bg:Hide(); b.text:SetTextColor(C.nav[1], C.nav[2], C.nav[3])
+            end
+        end
+    end
+    return f
+end
+
+-- Vandret slider: træk med musen, eller brug musehjulet. onChange(v).
+local function FlatSlider(parent, width, minV, maxV, step, onChange)
+    local KNOB = 12
+    local s = CreateFrame("Button", nil, parent)
+    s:SetSize(width, 14)
+    local track = Fill(s, "ARTWORK", C.trackOff)
+    track:SetHeight(4); track:SetPoint("LEFT", KNOB / 2, 0); track:SetPoint("RIGHT", -KNOB / 2, 0)
+    local fill = Fill(s, "ARTWORK", C.acc, 1, 1)
+    fill:SetHeight(4); fill:SetPoint("LEFT", KNOB / 2, 0)
+    local knob = Circle(s, KNOB, C.acc, "OVERLAY")
+    function s:SetValueQuiet(v)
+        self.value = v
+        local x = (v - minV) / (maxV - minV) * (width - KNOB)
+        knob:ClearAllPoints()
+        knob:SetPoint("LEFT", x, 0)
+        fill:SetWidth(math.max(1, x))
+    end
+    local function Pick(self, v)
+        v = math.max(minV, math.min(maxV, v))
+        if v ~= self.value then
+            self:SetValueQuiet(v)
+            onChange(v)
+        end
+    end
+    local function FromCursor(self)
+        local left = self:GetLeft()
+        if not left then return end
+        local x = GetCursorPosition() / self:GetEffectiveScale()
+        local f = (x - left - KNOB / 2) / (width - KNOB)
+        Pick(self, minV + math.floor(f * (maxV - minV) / step + 0.5) * step)
+    end
+    s:SetScript("OnMouseDown", function(self)
+        self:SetScript("OnUpdate", FromCursor)
+        FromCursor(self)
+    end)
+    s:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
+    s:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+    s:EnableMouseWheel(true)
+    s:SetScript("OnMouseWheel", function(self, delta) Pick(self, (self.value or minV) + delta * step) end)
+    s:SetValueQuiet(minV)
+    return s
+end
+
+-- Fanerne og hvilket item forhåndsvisningen viser på hver
+local TABS = {
+    { key = "tooltip",    title = "Tooltip",            preview = 4306 },  -- Silk Cloth
+    { key = "profs",      title = "Professions",        preview = 4306 },
+    { key = "classes",    title = "Classes and events", preview = 17056 }, -- Light Feather
+    { key = "appearance", title = "Appearance",         preview = 4306 },
+}
+-- Knapperne over forhåndsvisningen
+local PREVIEW_ITEMS = {
+    { id = 4306,  text = "Silk Cloth" },
+    { id = 17056, text = "Light Feather" },
+    { id = 5134,  text = "Small Furry Paw" },
+}
+local lastTab = "tooltip"      -- fanen huskes, så længe spillet kører
+local previewCount = 0
+
+-- Bygger hele vinduet i 'holder' og giver den sin størrelse.
+-- opts = { preview (bool), close (funktion eller nil), drag (frame der
+-- flyttes, eller nil), onSave(ctl, status), onCancel(ctl, status) }
+local function BuildSettingsContent(holder, opts)
+    local SIDE_W, PAGE_W, PREV_W = 145, 330, 290
+    local HEAD_H, FOOT_H, ROW_H, PAD = 34, 36, 24, 12
+    local ctl = { pending = { hidden = {}, values = {} }, switches = {}, profRows = {},
+                  sliders = {}, pages = {}, tabs = {}, chips = {} }
     local list, names = SettingsProfessions()
 
-    -- Venstre kolonne: professions
-    local yL = top
-    local heading = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    heading:SetPoint("TOPLEFT", left, yL)
-    heading:SetText("Professions shown in tooltips")
-    yL = yL - 22
+    -- Afrundet baggrund med kant
+    RoundBox(holder, C.bg, C.border, 10)
 
-    -- "Only my own professions" øverst. Når den er slået til, bruges listen
-    -- ikke, så All/None og checkboxene for de enkelte professions deaktiveres.
-    local own = CreateCheckbox(parent)
-    own:SetPoint("TOPLEFT", left - 2, yL)
-    local ownLabel = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    ownLabel:SetPoint("LEFT", own, "RIGHT", 4, 0)
-    ownLabel:SetText(OWN_ONLY_LABEL)
-    own:SetHitRectInsets(0, -170, 0, 0)
-    own:SetScript("OnClick", function(self)
-        ctl.pending.values.showUnlearned = not (self:GetChecked() and true or false)
-        ctl:Refresh()
-    end)
-    AddHoverTip(own, OWN_ONLY_LABEL, OWN_ONLY_TIP)
-    ctl.own = own
-    yL = yL - ROW_H - 4
-
-    -- Fin streg mellem "Only my own professions" og listen
-    local line = parent:CreateTexture(nil, "ARTWORK")
-    line:SetHeight(1)
-    line:SetWidth(COL_W - 30)
-    line:SetPoint("TOPLEFT", left, yL)
-    if line.SetColorTexture then
-        line:SetColorTexture(1, 1, 1, 0.2)
-    else
-        line:SetTexture(1, 1, 1, 0.2)
+    -- Titellinje: ikon, navn, version og evt. luk-knap
+    local head = CreateFrame("Frame", nil, holder)
+    head:SetPoint("TOPLEFT", 1, -1)
+    head:SetPoint("TOPRIGHT", -1, -1)
+    head:SetHeight(HEAD_H)
+    local headLine = Fill(head, "ARTWORK", C.line)
+    headLine:SetHeight(1); headLine:SetPoint("BOTTOMLEFT"); headLine:SetPoint("BOTTOMRIGHT")
+    local icon = head:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("LEFT", PAD, 0)
+    icon:SetTexture(MINIMAP_ICON)
+    local title = Text(head, 13, C.text)
+    title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    title:SetText("Reagent Skill Tips")
+    local pill = CreateFrame("Frame", nil, head)
+    RoundRect(pill, C.line, 8)
+    local pillText = Text(pill, 10, C.nav)
+    pillText:SetPoint("CENTER")
+    pillText:SetText("v" .. VERSION)
+    pill:SetSize(pillText:GetStringWidth() + 12, 16)
+    pill:SetPoint("LEFT", title, "RIGHT", 8, 0)
+    if opts.close then
+        local x = CreateFrame("Button", nil, head)
+        x:SetSize(22, 22)
+        x:SetPoint("RIGHT", -8, 0)
+        x.text = Text(x, 14, C.muted)
+        x.text:SetPoint("CENTER")
+        x.text:SetText("x")
+        x:SetScript("OnEnter", function(self) self.text:SetTextColor(C.text[1], C.text[2], C.text[3]) end)
+        x:SetScript("OnLeave", function(self) self.text:SetTextColor(C.muted[1], C.muted[2], C.muted[3]) end)
+        x:SetScript("OnClick", opts.close)
     end
-    yL = yL - 9
+    if opts.drag then
+        head:EnableMouse(true)
+        head:RegisterForDrag("LeftButton")
+        head:SetScript("OnDragStart", function() opts.drag:StartMoving() end)
+        head:SetScript("OnDragStop", function() opts.drag:StopMovingOrSizing() end)
+    end
 
-    -- All / None over listen
-    local all = CreateButton(parent, "All", 100)
-    all:SetPoint("TOPLEFT", left, yL)
-    all:SetScript("OnClick", function()
-        for _, cb in ipairs(ctl.checks) do ctl.pending.hidden[cb.profId] = nil end
-        ctl:Refresh()
-    end)
+    -- Sidebar med faner
+    local side = CreateFrame("Frame", nil, holder)
+    side:SetPoint("TOPLEFT", 1, -(HEAD_H + 1))
+    side:SetWidth(SIDE_W)
+    local sideLine = Fill(side, "ARTWORK", C.line)
+    sideLine:SetWidth(1); sideLine:SetPoint("TOPRIGHT"); sideLine:SetPoint("BOTTOMRIGHT")
+    for i, tab in ipairs(TABS) do
+        local b = CreateFrame("Button", nil, side)
+        b:SetSize(SIDE_W - 12, 24)
+        b:SetPoint("TOPLEFT", 6, -(10 + (i - 1) * 26))
+        b.bg = RoundRect(b, C.line, 6)
+        b.bg:Hide()
+        b.bar = Fill(b, "ARTWORK", C.acc)
+        b.bar:SetWidth(2); b.bar:SetPoint("TOPLEFT", 0, -5); b.bar:SetPoint("BOTTOMLEFT", 0, 5); b.bar:Hide()
+        RoundRect(b, { 1, 1, 1 }, 6, "HIGHLIGHT", 0, 0, 0.05)
+        b.text = Text(b, 12, C.nav)
+        b.text:SetPoint("LEFT", 10, 0)
+        b.text:SetText(tab.title)
+        b.tab = tab
+        b:SetScript("OnClick", function(self) ctl:SelectTab(self.tab.key) end)
+        ctl.tabs[#ctl.tabs + 1] = b
+    end
 
-    local none = CreateButton(parent, "None", 100)
-    none:SetPoint("LEFT", all, "RIGHT", 10, 0)
-    none:SetScript("OnClick", function()
-        for _, cb in ipairs(ctl.checks) do ctl.pending.hidden[cb.profId] = true end
-        ctl:Refresh()
-    end)
-    yL = yL - 30
+    -- Byggeklodser til siderne --------------------------------------------
 
-    for _, p in ipairs(list) do
-        local cb = CreateCheckbox(parent)
-        cb:SetPoint("TOPLEFT", left - 2, yL)
-        cb.profId = p
+    local pageW = PAGE_W - 2 * PAD
 
-        local icon = parent:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(18, 18)
-        icon:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-        icon:SetTexture(PROFESSIONS[p] and PROFESSIONS[p].icon or UNKNOWN_ICON)
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local function NewPage(key)
+        local page = CreateFrame("Frame", nil, holder)
+        page:SetPoint("TOPLEFT", 1 + SIDE_W + PAD, -(HEAD_H + 1 + PAD))
+        page:SetSize(pageW, 10)
+        page:Hide()
+        ctl.pages[key] = page
+        return page
+    end
 
-        local label = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        label:SetPoint("LEFT", icon, "RIGHT", 6, 0)
-        label:SetText(ProfName(p, names))
+    local function Header(page, y, label)
+        local fs = Text(page, 11, C.muted)
+        fs:SetPoint("TOPLEFT", 0, y)
+        fs:SetText(label)
+        return y - 16, fs
+    end
 
-        cb:SetHitRectInsets(0, -170, 0, 0)   -- klik på navnet virker også
-        cb:SetScript("OnClick", function(self)
-            ctl.pending.hidden[self.profId] = (not self:GetChecked()) or nil
+    local function NewCard(page, y)
+        local card = CreateFrame("Frame", nil, page)
+        card:SetPoint("TOPLEFT", 0, y)
+        card:SetPoint("TOPRIGHT", 0, y)
+        RoundBox(card, C.card, C.line, 8)
+        card.rows = 0
+        card:SetHeight(8)
+        return card
+    end
+
+    local function EndCard(card, y)
+        return y - card:GetHeight() - 10
+    end
+
+    -- En række i et kort: tekst til venstre, plads til en kontrol til højre
+    local function AddRow(card, label, tip, x, width)
+        local row = CreateFrame("Frame", nil, card)
+        row:SetHeight(ROW_H)
+        if x then
+            row:SetPoint("TOPLEFT", x, -(4 + card.rowY))
+            row:SetWidth(width)
+        else
+            row:SetPoint("TOPLEFT", 10, -(4 + card.rows * ROW_H))
+            row:SetPoint("TOPRIGHT", -10, -(4 + card.rows * ROW_H))
+            if card.rows > 0 then
+                local l = Fill(row, "ARTWORK", C.line)
+                l:SetHeight(1); l:SetPoint("TOPLEFT"); l:SetPoint("TOPRIGHT")
+            end
+            card.rows = card.rows + 1
+            card:SetHeight(8 + card.rows * ROW_H)
+        end
+        row.label = Text(row, 12, C.text)
+        row.label:SetPoint("LEFT", 0, 0)
+        row.label:SetText(label)
+        if tip then
+            row:EnableMouse(true)
+            AddHoverTip(row, label, tip)
+        end
+        return row
+    end
+
+    local function SwitchRow(card, key)
+        local info = CHECKS[key]
+        local row = AddRow(card, info.label, info.tip)
+        local sw = Switch(row, function(on)
+            local v = on
+            if info.invert then v = not on end
+            ctl.pending.values[key] = v
             ctl:Refresh()
         end)
-        cb.icon, cb.label = icon, label
-        ctl.checks[#ctl.checks + 1] = cb
-        yL = yL - ROW_H
+        sw:SetPoint("RIGHT", 0, 0)
+        sw.key, sw.invert = key, info.invert
+        ctl.switches[#ctl.switches + 1] = sw
+        return row, sw
     end
-    yL = yL - 8
 
-    -- Højre kolonne: tooltip-indstillinger
-    local right = left + COL_W
-    local yR = top
-    local heading2 = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    heading2:SetPoint("TOPLEFT", right, yR)
-    heading2:SetText("Tooltip")
-    yR = yR - 22
-
-    for _, opt in ipairs(OPTION_CHECKS) do
-        local cb = CreateCheckbox(parent)
-        cb:SetPoint("TOPLEFT", right - 2, yR)
-        cb.opt = opt
-
-        local label = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-        label:SetText(opt.label)
-
-        cb:SetHitRectInsets(0, -190, 0, 0)
-        cb:SetScript("OnClick", function(self)
-            local checked = self:GetChecked() and true or false
-            if self.opt.invert then checked = not checked end
-            ctl.pending.values[self.opt.key] = checked
+    local function SliderRow(card, key, label, tip, minV, maxV, step, suffix)
+        local row = AddRow(card, label, tip)
+        local value = CreateFrame("Frame", nil, row)
+        value:SetSize(36, 16)
+        RoundRect(value, C.line, 8)
+        value:SetPoint("RIGHT", 0, 0)
+        value.text = Text(value, 10, C.text)
+        value.text:SetPoint("CENTER")
+        local s = FlatSlider(row, 80, minV, maxV, step, function(v)
+            ctl.pending.values[key] = NormValue(key, v)
             ctl:Refresh()
         end)
-        AddHoverTip(cb, opt.label, opt.tip)
-        ctl.options[#ctl.options + 1] = cb
-        yR = yR - ROW_H
+        s:SetPoint("RIGHT", value, "LEFT", -8, 0)
+        s.key, s.suffix, s.valueText = key, suffix, value.text
+        ctl.sliders[#ctl.sliders + 1] = s
+        return row
     end
 
-    -- Antal opskrifter uden Shift: [-] n [+]
-    yR = yR - 6
-    local linesLabel = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    linesLabel:SetPoint("TOPLEFT", right, yR - 5)
-    linesLabel:SetText("Recipes without Shift:")
+    local pagesH = 0
+    local function Done(page, y)
+        page:SetHeight(-y)
+        if -y > pagesH then pagesH = -y end
+    end
 
-    local minus = CreateButton(parent, "-", 24)
-    minus:SetPoint("LEFT", linesLabel, "RIGHT", 8, 0)
-    local linesValue = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    linesValue:SetWidth(28)
-    linesValue:SetJustifyH("CENTER")
-    linesValue:SetPoint("LEFT", minus, "RIGHT", 2, 0)
-    local plus = CreateButton(parent, "+", 24)
-    plus:SetPoint("LEFT", linesValue, "RIGHT", 2, 0)
+    -- Fanen "Tooltip" ------------------------------------------------------
+    do
+        local page, y = NewPage("tooltip"), 0
+        local card
+        y = Header(page, y, "Shown in tooltips")
+        card = NewCard(page, y)
+        SwitchRow(card, "enabled")
+        SwitchRow(card, "compact")
+        SliderRow(card, "maxPerProfession", "Recipes without Shift",
+            "How many recipes, spells and quests are shown per profession, class or event before you hold Shift (1-" .. MAX_LINES .. ").",
+            1, MAX_LINES, 1, "")
+        y = EndCard(card, y)
+        y = Header(page, y, "Details")
+        card = NewCard(page, y)
+        SwitchRow(card, "showCounts")
+        SwitchRow(card, "hideNumbers")
+        SwitchRow(card, "hideGrey")
+        SwitchRow(card, "showKnown")
+        y = EndCard(card, y)
+        Done(page, y + 10)
+    end
 
-    local linesTip = "How many recipes are shown per profession before you hold Shift (1-" .. MAX_LINES .. ")."
-    AddHoverTip(minus, "Recipes without Shift", linesTip)
-    AddHoverTip(plus, "Recipes without Shift", linesTip)
-    minus:SetScript("OnClick", function()
-        ctl.pending.values.maxPerProfession = NormValue("maxPerProfession", ctl.pending.values.maxPerProfession - 1)
-        ctl:Refresh()
-    end)
-    plus:SetScript("OnClick", function()
-        ctl.pending.values.maxPerProfession = NormValue("maxPerProfession", ctl.pending.values.maxPerProfession + 1)
-        ctl:Refresh()
-    end)
-    yR = yR - 34
+    -- Fanen "Professions": "Only my own professions" og listen i to
+    -- kolonner. Listen bruges ikke, når "Only my own professions" er til.
+    do
+        local page, y = NewPage("profs"), 0
+        local card
+        y = Header(page, y, "Professions")
+        card = NewCard(page, y)
+        SwitchRow(card, "showUnlearned")
+        y = EndCard(card, y)
 
-    -- Baggrundens gennemsigtighed: tekst med værdien og en slider under
-    local fadeTitle = "Background transparency"
-    local fadeTip = "How see-through the dark background is in tooltips that show Reagent Skill Tips info. Text, icons and the border stay fully visible. 0% is a fully solid background."
-    local fadeLabel = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    fadeLabel:SetPoint("TOPLEFT", right, yR)
-    yR = yR - 20
-    local fade = CreateSlider(parent, 200, 0, 100, TRANSPARENCY_STEP)
-    fade:SetPoint("TOPLEFT", right + 4, yR)
-    AddHoverTip(fade, fadeTitle, fadeTip)
-    fade:SetScript("OnValueChanged", function(_, value)
-        if ctl.refreshing then return end
-        local v = NormValue("tooltipTransparency", value)
-        if v == ctl.pending.values.tooltipTransparency then return end
-        ctl.pending.values.tooltipTransparency = v
-        ctl:Refresh()
-    end)
-    yR = yR - 34   -- plads til 0% / 100% under slideren
-
-    -- Class-spells: overskrift og en dropdown med alle classes, kun min class og fra
-    local clsTitle = "Class spells"
-    local clsTip = "Show which class spells use the item as a reagent, for example Light Feather for Slow Fall and Levitate."
-    local clsLabel = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    clsLabel:SetPoint("TOPLEFT", right, yR)
-    clsLabel:SetText(clsTitle)
-    yR = yR - 18
-    local clsChoices = {}
-    for _, m in ipairs(CLASS_MODES) do clsChoices[#clsChoices + 1] = { value = m, text = CLASS_MODE_TEXT[m] } end
-    local cls = CreateChoiceDropdown(parent, 180, clsChoices,
-        function() return ctl.pending.values.classSpells end,
-        function(v)
-            ctl.pending.values.classSpells = v
+        local hy, h = Header(page, y, "Shown in tooltips")
+        local none = LinkButton(page, "None")
+        none:SetPoint("RIGHT", page, "TOPRIGHT", 0, y - 5)
+        local all = LinkButton(page, "All")
+        all:SetPoint("RIGHT", none, "LEFT", -2, 0)
+        all:SetScript("OnClick", function()
+            if not ctl.pending.values.showUnlearned then return end
+            for _, r in ipairs(ctl.profRows) do ctl.pending.hidden[r.profId] = nil end
             ctl:Refresh()
         end)
-    cls.frame:SetPoint("TOPLEFT", right + cls.xOffset, yR)
-    if cls.frame.HookScript then
-        cls.frame:HookScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(clsTitle, 1, 1, 1)
-            GameTooltip:AddLine(clsTip, 1, 0.82, 0, true)
-            GameTooltip:Show()
+        none:SetScript("OnClick", function()
+            if not ctl.pending.values.showUnlearned then return end
+            for _, r in ipairs(ctl.profRows) do ctl.pending.hidden[r.profId] = true end
+            ctl:Refresh()
         end)
-        cls.frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        ctl.allBtn, ctl.noneBtn = all, none
+        y = hy
+
+        card = NewCard(page, y)
+        local rows = math.ceil(#list / 2)
+        local colW = math.floor((pageW - 20 - 16) / 2)
+        for i, p in ipairs(list) do
+            local col = (i > rows) and 1 or 0
+            card.rowY = ((i - 1) % rows) * ROW_H
+            local row = AddRow(card, "", nil, 10 + col * (colW + 16), colW)
+            local ic = row:CreateTexture(nil, "ARTWORK")
+            ic:SetSize(14, 14)
+            ic:SetPoint("LEFT", 0, 0)
+            ic:SetTexture(PROFESSIONS[p] and PROFESSIONS[p].icon or UNKNOWN_ICON)
+            ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            row.label:ClearAllPoints()
+            row.label:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+            local font, _, flags = row.label:GetFont()
+            if font then row.label:SetFont(font, 11, flags) end   -- lidt mindre, så lange navne er plads
+            row.label:SetText(ProfName(p, names))
+            local sw = Switch(row, function(on)
+                if ctl.pending.values.showUnlearned == false then return end
+                ctl.pending.hidden[p] = (not on) or nil
+                ctl:Refresh()
+            end)
+            sw:SetPoint("RIGHT", 0, 0)
+            row.profId, row.icon, row.switch = p, ic, sw
+            ctl.profRows[#ctl.profRows + 1] = row
+        end
+        card:SetHeight(8 + rows * ROW_H)
+        y = EndCard(card, y)
+        Done(page, y + 10)
     end
-    yR = yR - 36
 
-    -- Minimap-ikonet: checkbox
-    local mmTitle = "Show minimap icon"
-    local mm = CreateCheckbox(parent)
-    mm:SetPoint("TOPLEFT", right - 2, yR)
-    local mmLabel = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    mmLabel:SetPoint("LEFT", mm, "RIGHT", 4, 0)
-    mmLabel:SetText(mmTitle)
-    mm:SetHitRectInsets(0, -190, 0, 0)
-    mm:SetScript("OnClick", function(self)
-        ctl.pending.values.showMinimap = self:GetChecked() and true or false
-        ctl:Refresh()
-    end)
-    AddHoverTip(mm, mmTitle, "Show the Reagent Skill Tips button at the minimap. You can always open the settings with /rst config.")
-    yR = yR - ROW_H - 8
+    -- Fanen "Classes and events" ------------------------------------------
+    do
+        local page, y = NewPage("classes"), 0
+        local card
+        y = Header(page, y, "Class spells")
+        card = NewCard(page, y)
+        local row = AddRow(card, "Class spells",
+            "Show which class spells use the item as a reagent, for example Light Feather for Slow Fall (Mage) and Levitate (Priest). \"My class\" shows only your own class; the icons of all classes are still shown in the \"Reagent for\" line.")
+        local seg = Segmented(row, {
+            { value = "off",  text = "Off" },
+            { value = "all",  text = "All classes" },
+            { value = "mine", text = "My class" },
+        }, function(value)
+            ctl.pending.values.showClassSpells = value ~= "off"
+            if value ~= "off" then ctl.pending.values.onlyMyClass = value == "mine" end
+            ctl:Refresh()
+        end)
+        seg:SetPoint("RIGHT", 0, 0)
+        ctl.classSeg = seg
+        y = EndCard(card, y)
+        y = Header(page, y, "Event quests")
+        card = NewCard(page, y)
+        SwitchRow(card, "showEvents")
+        y = EndCard(card, y)
+        Done(page, y + 10)
+    end
 
-    -- Save / Cancel under den længste kolonne
-    local y = math.min(yL, yR) - 10
-    local save = CreateButton(parent, "Save", 100)
-    save:SetPoint("TOPLEFT", left, y)
-    local cancel = CreateButton(parent, "Cancel", 100)
-    cancel:SetPoint("LEFT", save, "RIGHT", 10, 0)
-    y = y - 26
+    -- Fanen "Appearance" ----------------------------------------------------
+    do
+        local page, y = NewPage("appearance"), 0
+        local card
+        y = Header(page, y, "Tooltip background")
+        card = NewCard(page, y)
+        SliderRow(card, "tooltipTransparency", "Transparency",
+            "How see-through the dark background is in tooltips that show Reagent Skill Tips info. Text, icons and the border stay fully visible. 0% is a fully solid background.",
+            0, 100, TRANSPARENCY_STEP, "%")
+        y = EndCard(card, y)
+        y = Header(page, y, "Minimap")
+        card = NewCard(page, y)
+        SwitchRow(card, "showMinimap")
+        y = EndCard(card, y)
+        Done(page, y + 10)
+    end
 
-    local status = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    status:SetPoint("TOPLEFT", left, y)
-    y = y - 14
-    ctl.bottom = y
-    ctl.width = COL_W + 230
+    -- Forhåndsvisning: en rigtig tooltip, der viser et item med de
+    -- indstillinger, der står i vinduet lige nu (også de ikke-gemte)
+    local preview, previewPanel
+    local bodyH = math.max(pagesH + 2 * PAD, #TABS * 26 + 20)
+    local prevW = PREV_W   -- forhåndsvisningens bredde (gøres større i ctl:FitPreview)
+    if opts.preview then
+        previewCount = previewCount + 1
+        local ok, tt = pcall(CreateFrame, "GameTooltip", "ReagentSkillTipsPreview" .. previewCount, holder, "GameTooltipTemplate")
+        if ok and tt then
+            preview = tt
+            bodyH = math.max(bodyH, 230)
+            previewPanel = CreateFrame("Frame", nil, holder)
+            previewPanel:SetPoint("TOPLEFT", 1 + SIDE_W + PAGE_W, -(HEAD_H + 1))
+            previewPanel:SetSize(PREV_W - 2, bodyH)
+            Fill(previewPanel, "BACKGROUND", C.side):SetAllPoints()
+            local pl = Fill(previewPanel, "ARTWORK", C.line)
+            pl:SetWidth(1); pl:SetPoint("TOPLEFT"); pl:SetPoint("BOTTOMLEFT")
+            local ph = Text(previewPanel, 11, C.muted)
+            ph:SetPoint("TOPLEFT", PAD, -PAD)
+            ph:SetText("Preview")
+            -- Små knapper til at vælge item, altid på én linje
+            local cx, cy = PAD, -(PAD + 18)
+            for _, it in ipairs(PREVIEW_ITEMS) do
+                local chip = CreateFrame("Button", nil, previewPanel)
+                chip.bg = RoundRect(chip, C.line, 8)
+                chip.text = Text(chip, 10, C.nav)
+                chip.text:SetPoint("CENTER")
+                chip.text:SetText(it.text)
+                local w = math.floor(chip.text:GetStringWidth() + 14)
+                chip:SetSize(w, 16)
+                chip:SetPoint("TOPLEFT", cx, cy)
+                cx = cx + w + 4
+                chip.itemID = it.id
+                chip:SetScript("OnClick", function(self)
+                    ctl.previewItem = self.itemID
+                    ctl:UpdatePreview()
+                end)
+                ctl.chips[#ctl.chips + 1] = chip
+            end
+            ctl.previewTop = cy - 16 - 8   -- 8 pixel under knapperne
+        end
+    end
+    local baseBodyH = bodyH   -- højden uden hensyn til previewets størrelse
+
+    -- Bundlinje: "Unsaved changes", "Reset to defaults", Cancel og Save ----
+    local foot = CreateFrame("Frame", nil, holder)   -- størrelse og placering: SetLayout
+    local footLine = Fill(foot, "ARTWORK", C.line)
+    footLine:SetHeight(1); footLine:SetPoint("TOPLEFT"); footLine:SetPoint("TOPRIGHT")
+    local dot = Circle(foot, 6, C.acc, "ARTWORK")
+    dot:SetPoint("LEFT", PAD, 0)
+    local status = Text(foot, 11, C.acc)
+    status:SetPoint("LEFT", dot, "RIGHT", 6, 0)
+    local save = FlatButton(foot, "Save", 70, true)
+    save:SetPoint("RIGHT", -PAD, 0)
+    local cancel = FlatButton(foot, "Cancel", 70, false)
+    cancel:SetPoint("RIGHT", save, "LEFT", -6, 0)
+    local reset = LinkButton(foot, "Reset to defaults")
+    reset:SetPoint("RIGHT", cancel, "LEFT", -8, 0)
+
+    -- Forhåndsvisningens bredde og højden under titellinjen. Sidebaren,
+    -- previewets panel og bundlinjen følger med, og 'holder' får hele
+    -- vinduets størrelse.
+    local function SetLayout(w, h)
+        prevW, bodyH = w, h
+        local inner = SIDE_W + PAGE_W + (previewPanel and w or 0)
+        side:SetHeight(h)
+        if previewPanel then previewPanel:SetSize(w - 2, h) end
+        foot:ClearAllPoints()
+        foot:SetPoint("TOPLEFT", 1, -(HEAD_H + 1 + h))
+        foot:SetSize(inner, FOOT_H)
+        holder:SetSize(inner + 2, HEAD_H + 1 + h + FOOT_H + 1)
+    end
+    SetLayout(prevW, bodyH)
+
+    -- Logik -------------------------------------------------------------------
 
     function ctl:IsDirty()
         for _, key in ipairs(SETTING_KEYS) do
             if NormValue(key, self.pending.values[key]) ~= NormValue(key, S[key]) then return true end
         end
-        for _, cb in ipairs(self.checks) do
-            local p = cb.profId
+        for _, r in ipairs(self.profRows) do
+            local p = r.profId
             if (self.pending.hidden[p] and true or false) ~= (S.hiddenProfs[p] and true or false) then
                 return true
             end
@@ -1407,46 +1714,153 @@ local function BuildSettingsContent(parent, left, top, onSave, onCancel)
         return false
     end
 
+    -- Tegner previewet for itemID med indstillingerne 'values' og listen
+    -- over fravalgte professions 'hidden'. S byttes midlertidigt ud med en
+    -- tabel, der har de nye værdier og ellers falder tilbage til de gemte.
+    -- Giver tooltippens bredde og højde i fuld størrelse.
+    local function RenderPreview(itemID, values, hidden)
+        pcall(ResetTooltipFade, preview)
+        preview:SetOwner(previewPanel, "ANCHOR_NONE")
+        preview:SetScale(1)
+        preview:ClearAllPoints()
+        preview:SetPoint("TOPLEFT", previewPanel, "TOPLEFT", PAD, ctl.previewTop)
+        local saved = S
+        local temp = setmetatable({ hiddenProfs = hidden }, { __index = saved })
+        for k, v in pairs(values) do temp[k] = v end
+        S = temp
+        local ok, err = pcall(function()
+            if preview.SetItemByID then preview:SetItemByID(itemID) else preview:SetHyperlink("item:" .. itemID) end
+            AddReagentInfo(preview, itemID, false)
+            ApplyTooltipFade(preview)
+        end)
+        S = saved
+        if not ok and S.debug then Print(err) end
+        preview:Show()
+        return preview:GetWidth() or 0, preview:GetHeight() or 0
+    end
+
+    -- Normalt 1. Kun hvis previewet alligevel er større end panelet (fx
+    -- hvis et andet addon tilføjer lange linjer), skaleres det ned, så det
+    -- ikke stikker ud af vinduet.
+    local function PreviewScale(w, h)
+        local roomW = prevW - 2 - 2 * PAD
+        local roomH = bodyH + ctl.previewTop - PAD
+        local s = 1
+        if w > roomW then s = roomW / w end
+        if h * s > roomH then s = roomH / h end
+        return math.max(0.5, s)
+    end
+
+    -- Gør vinduet stort nok til det største preview, man kan få med
+    -- knapperne og kontakterne, så previewet altid vises i fuld størrelse.
+    -- En nedskaleret tooltip får mindre skrift og ikoner, en anden farve på
+    -- kanten og for lidt luft i bunden. Det største preview har alle
+    -- professions, classes og events, flest opskrifter, grå opskrifter,
+    -- skill-tal, antal og mærker. Måles, hver gang vinduet åbnes, fordi det
+    -- afhænger af karakterens professions, skill og sprog.
+    function ctl:FitPreview()
+        if not preview or not holder:IsVisible() then return end
+        local maxW, maxH = 0, 0
+        for _, it in ipairs(PREVIEW_ITEMS) do
+            local w, h = RenderPreview(it.id, {
+                enabled = true, compact = false, hideGrey = false, hideNumbers = false,
+                showCounts = true, showKnown = true, showUnlearned = true,
+                showClassSpells = true, onlyMyClass = false, showEvents = true,
+                maxPerProfession = MAX_LINES,
+            }, {})
+            maxW, maxH = math.max(maxW, w), math.max(maxH, h)
+        end
+        -- Højst så stort, at vinduet er på skærmen
+        local screenW = UIParent and UIParent:GetWidth() or 1024
+        local screenH = UIParent and UIParent:GetHeight() or 768
+        local w = math.max(PREV_W, math.ceil(maxW) + 2 * PAD + 2)
+        w = math.min(w, math.floor(screenW - SIDE_W - PAGE_W - 40))
+        local h = math.max(baseBodyH, math.ceil(-self.previewTop + maxH + PAD))
+        h = math.min(h, math.floor(screenH - HEAD_H - FOOT_H - 40))
+        SetLayout(math.max(PREV_W, w), math.max(baseBodyH, h))
+    end
+
+    function ctl:UpdatePreview()
+        if not preview then return end
+        if not holder:IsVisible() then preview:Hide() return end
+        local itemID = self.previewItem or TABS[1].preview
+        for _, chip in ipairs(self.chips) do
+            local on = chip.itemID == itemID
+            chip.bg:SetColor(on and C.acc or C.line)
+            local col = on and C.accTxt or C.nav
+            chip.text:SetTextColor(col[1], col[2], col[3])
+        end
+        local w, h = RenderPreview(itemID, self.pending.values, self.pending.hidden)
+        -- En frames placering regnes i dens egen skala, så afstanden deles
+        -- med skalaen. Ellers rykker et nedskaleret preview op mod knapperne.
+        local s = PreviewScale(w, h)
+        preview:SetScale(s)
+        preview:ClearAllPoints()
+        preview:SetPoint("TOPLEFT", previewPanel, "TOPLEFT", PAD / s, self.previewTop / s)
+    end
+
+    function ctl:SelectTab(key)
+        lastTab = key
+        for _, b in ipairs(self.tabs) do
+            local on = b.tab.key == key
+            if on then b.bg:Show(); b.bar:Show() else b.bg:Hide(); b.bar:Hide() end
+            local col = on and C.text or C.nav
+            b.text:SetTextColor(col[1], col[2], col[3])
+            if on then self.previewItem = b.tab.preview end
+        end
+        for k, page in pairs(self.pages) do
+            if k == key then page:Show() else page:Hide() end
+        end
+        self:UpdatePreview()
+    end
+
     function ctl:Refresh()
         local v = self.pending.values
+        for _, sw in ipairs(self.switches) do
+            local on = v[sw.key] and true or false
+            if sw.invert then on = not on end
+            sw:SetOn(on)
+        end
+
+        -- Class spells: Off / All classes / My class
+        local mode = "off"
+        if v.showClassSpells then mode = v.onlyMyClass and "mine" or "all" end
+        self.classSeg:Select(mode)
+
+        -- Listen bruges ikke, når "Only my own professions" er slået til
         local ownOnly = not v.showUnlearned
-        self.own:SetChecked(ownOnly)
-        for _, cb in ipairs(self.checks) do
-            cb:SetChecked(not self.pending.hidden[cb.profId])
-            -- Listen bruges ikke, når "Only my own professions" er slået til
-            if ownOnly then cb:Disable() else cb:Enable() end
-            cb.label:SetFontObject(ownOnly and "GameFontDisable" or "GameFontHighlight")
-            cb.icon:SetDesaturated(ownOnly)
-            cb.icon:SetAlpha(ownOnly and 0.5 or 1)
+        for _, r in ipairs(self.profRows) do
+            r.switch:SetOn(not self.pending.hidden[r.profId])
+            r.switch:SetUsable(not ownOnly)
+            local col = ownOnly and C.muted or C.text
+            r.label:SetTextColor(col[1], col[2], col[3])
+            r.icon:SetDesaturated(ownOnly)
+            r.icon:SetAlpha(ownOnly and 0.5 or 1)
         end
-        if ownOnly then all:Disable(); none:Disable() else all:Enable(); none:Enable() end
-        for _, cb in ipairs(self.options) do
-            local checked = v[cb.opt.key] and true or false
-            if cb.opt.invert then checked = not checked end
-            cb:SetChecked(checked)
+        self.allBtn:SetAlpha(ownOnly and 0.35 or 1)
+        self.noneBtn:SetAlpha(ownOnly and 0.35 or 1)
+
+        for _, s in ipairs(self.sliders) do
+            s:SetValueQuiet(v[s.key])
+            s.valueText:SetText(v[s.key] .. s.suffix)
         end
-        linesValue:SetText(tostring(v.maxPerProfession))
-        if v.maxPerProfession > 1 then minus:Enable() else minus:Disable() end
-        if v.maxPerProfession < MAX_LINES then plus:Enable() else plus:Disable() end
-        self.refreshing = true   -- SetValue må ikke udløse OnValueChanged-logikken
-        fade:SetValue(v.tooltipTransparency)
-        self.refreshing = false
-        fadeLabel:SetText(fadeTitle .. ": " .. v.tooltipTransparency .. "%")
-        cls:Refresh()
-        mm:SetChecked(v.showMinimap and true or false)
+
         if self:IsDirty() then
-            status:SetText("|cffff8040Unsaved changes|r")
+            status:SetText("Unsaved changes"); dot:Show()
         else
-            status:SetText("")
+            status:SetText(""); dot:Hide()
         end
+        self:UpdatePreview()
     end
 
     -- Henter de gemte indstillinger ind (bruges ved åbning og Cancel)
     function ctl:Load()
+        self:FitPreview()
         self.pending.hidden = CopyTable(S.hiddenProfs)
         for _, key in ipairs(SETTING_KEYS) do
             self.pending.values[key] = NormValue(key, S[key])
         end
+        self:SelectTab(lastTab)
         self:Refresh()
     end
 
@@ -1461,12 +1875,20 @@ local function BuildSettingsContent(parent, left, top, onSave, onCancel)
 
     save:SetScript("OnClick", function()
         ctl:Commit()
-        if onSave then onSave(ctl, status) end
+        if opts.onSave then opts.onSave(ctl, status) end
     end)
     cancel:SetScript("OnClick", function()
         ctl:Load()
-        if onCancel then onCancel(ctl, status) end
+        if opts.onCancel then opts.onCancel(ctl, status) end
     end)
+    reset:SetScript("OnClick", function()
+        for _, key in ipairs(SETTING_KEYS) do
+            ctl.pending.values[key] = NormValue(key, DEFAULTS[key])
+        end
+        ctl.pending.hidden = {}
+        ctl:Refresh()
+    end)
+    AddHoverTip(reset, "Reset to defaults", "Set all settings back to the default values. Nothing is saved until you click Save.")
 
     return ctl
 end
@@ -1475,43 +1897,21 @@ end
 local settingsFrame
 
 local function CreateSettingsFrame()
-    local ok, f = pcall(CreateFrame, "Frame", "ReagentSkillTipsSettings", UIParent, "BackdropTemplate")
-    if not ok or not f then f = CreateFrame("Frame", "ReagentSkillTipsSettings", UIParent) end
+    local f = CreateFrame("Frame", "ReagentSkillTipsSettings", UIParent)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if f.SetBackdrop then
-        f:SetBackdrop({
-            bgFile   = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-            tile = true, tileSize = 32, edgeSize = 32,
-            insets = { left = 11, right = 12, top = 12, bottom = 11 },
-        })
-    end
 
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", 0, -20)
-    title:SetText("Reagent Skill Tips")
-
-    -- Versionsnummeret i lille grå skrift nederst til højre
-    local version = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    version:SetPoint("BOTTOMRIGHT", -18, 15)
-    version:SetText("v" .. VERSION)
-
-    local okClose, close = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
-    if okClose and close then close:SetPoint("TOPRIGHT", -6, -6) end
-
-    local ctl = BuildSettingsContent(f, 26, -50,
-        function() f:Hide() end,   -- Save: gem og luk
-        function() f:Hide() end)   -- Cancel: fortryd og luk
-    f:SetHeight(-ctl.bottom + 16)
-    f:SetWidth(26 + ctl.width + 26)
+    local ctl = BuildSettingsContent(f, {
+        preview = true,
+        drag = f,                                -- træk i titellinjen for at flytte
+        close = function() f:Hide() end,
+        onSave = function() f:Hide() end,        -- Save: gem og luk
+        onCancel = function() f:Hide() end,      -- Cancel: fortryd og luk
+    })
     f.ctl = ctl
 
     -- Hver gang vinduet åbnes, vises de gemte indstillinger.
@@ -1532,7 +1932,7 @@ function ReagentSkillTips_OnAddonCompartmentClick()
     ToggleSettings()
 end
 
--- Panel under Esc -> Options -> AddOns
+-- Panel under Esc -> Options -> AddOns (samme design, uden forhåndsvisning)
 local optionsCategory
 
 local function RegisterOptionsPanel()
@@ -1542,15 +1942,12 @@ local function RegisterOptionsPanel()
     -- Indholdet bygges først, når panelet vises første gang
     panel:SetScript("OnShow", function(self)
         if not self.ctl then
-            local title = self:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-            title:SetPoint("TOPLEFT", 16, -16)
-            title:SetText("Reagent Skill Tips")
-            local version = self:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-            version:SetPoint("BOTTOMRIGHT", -16, 16)
-            version:SetText("v" .. VERSION)
-            self.ctl = BuildSettingsContent(self, 18, -50,
-                function(_, status) status:SetText("|cff40bf40Saved|r") end,
-                nil)
+            local holder = CreateFrame("Frame", nil, self)
+            holder:SetPoint("TOPLEFT", 10, -10)
+            self.ctl = BuildSettingsContent(holder, {
+                preview = false,
+                onSave = function(_, status) status:SetText("Saved") end,
+            })
         end
         self.ctl:Load()
     end)
@@ -1647,7 +2044,7 @@ local function Help()
     print("  /rst mine  - toggle: show only your own professions")
     print("  /rst lines <n>  - recipes per profession without Shift (now " .. S.maxPerProfession .. ")")
     print("  /rst transparency <0-100>  - background transparency of tooltips with reagent info (now " .. S.tooltipTransparency .. "%)")
-    print("  /rst classes [all | mine | off]  - class spells in tooltips (now " .. CLASS_MODE_TEXT[NormValue("classSpells", S.classSpells)] .. ")")
+    print("  /rst classes [all | mine | off]  - class spells in tooltips, no word = on/off (now " .. ClassModeText() .. ")")
     print("  /rst events  - toggle event quests (Darkmoon Faire) in tooltips")
     print("  /rst counts  - toggle reagent counts (x2)")
     print("  /rst grey  - toggle: hide grey recipes")
@@ -1688,15 +2085,16 @@ SlashHandler = function(msg)
         Print("tooltip background transparency: " .. S.tooltipTransparency .. "%")
     elseif cmd == "classes" then
         local want = (rest or ""):lower()
-        if CLASS_MODE_TEXT[want] then
-            S.classSpells = want
+        if want == "all" then
+            S.showClassSpells, S.onlyMyClass = true, false
+        elseif want == "mine" then
+            S.showClassSpells, S.onlyMyClass = true, true
+        elseif want == "off" then
+            S.showClassSpells = false
         else
-            local cur = NormValue("classSpells", S.classSpells)
-            for i, m in ipairs(CLASS_MODES) do
-                if m == cur then S.classSpells = CLASS_MODES[i % #CLASS_MODES + 1] end
-            end
+            S.showClassSpells = not S.showClassSpells   -- uden ord: slå til/fra
         end
-        Print("class spells: " .. CLASS_MODE_TEXT[NormValue("classSpells", S.classSpells)])
+        Print("class spells: " .. ClassModeText())
     elseif cmd == "events" then
         S.showEvents = not S.showEvents
         Print("event quests " .. (S.showEvents and "shown" or "hidden"))
@@ -1847,6 +2245,12 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         -- indstillinger starter med standardindstillingerne.
         local db = ReagentSkillTipsCharDB
         if type(db) ~= "table" then db = {} end
+        -- 1.6.0-1.7.0 gemte class-spells som én værdi ("all", "mine", "off")
+        if db.classSpells ~= nil then
+            if db.showClassSpells == nil then db.showClassSpells = db.classSpells ~= "off" end
+            if db.onlyMyClass == nil then db.onlyMyClass = db.classSpells == "mine" end
+            db.classSpells = nil
+        end
         for k, v in pairs(DEFAULTS) do
             if db[k] == nil then db[k] = v end
         end
@@ -1858,6 +2262,15 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         Safe("minimap button", CreateMinimapButton)
         Safe("options panel", RegisterOptionsPanel)
+        -- Forhåndsvisningens items hentes ind i spillets cache, så de er klar,
+        -- når indstillingsvinduet måler og viser dem
+        for _, it in ipairs(PREVIEW_ITEMS) do
+            if C_Item and C_Item.RequestLoadItemDataByID then
+                pcall(C_Item.RequestLoadItemDataByID, it.id)
+            elseif GetItemInfo then
+                pcall(GetItemInfo, it.id)
+            end
+        end
         Print("v" .. VERSION .. " loaded. Type /rst status to check it.")
         if not (ns and ns.recipes) then Print(L.NO_DATA) end
         if #loadErrors > 0 then Print("|cffff4040there were load errors|r - type /rst status") end

@@ -4,6 +4,16 @@ Author: Boomsticky
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.8.0 – 2026-11-28
+- New settings window with a modern, compact design in slate and steel blue with rounded corners: a sidebar with the tabs Tooltip, Professions, Classes and events, and Appearance, and the settings grouped in cards with switches. Hover over a setting to see what it does.
+- Live preview: the settings window shows a real tooltip that changes while you click, before you save. Choose the item with the buttons above it (Silk Cloth, Light Feather or Small Furry Paw). The window is made large enough for the biggest preview, so it is always shown at full size.
+- "Recipes without Shift" and the background transparency are sliders (drag them, or use the mouse wheel).
+- Class spells are chosen with one control: Off, All classes or My class. Your current choice is kept.
+- "Show skill numbers" and "Show grey recipes" are now worded the other way round (on means shown). Your settings are kept.
+- New "Reset to defaults" (saved when you click Save). The professions list is shown in two columns. The version number is shown next to the title. The window can be moved by dragging the title bar.
+- `/rst classes` without a word now turns class spells on or off. `/rst classes all`, `mine` and `off` still work.
+- The recipe and class data are checked against WoW: Forever 1.60.1.71139. No recipes or class spells changed.
+
 ## 1.7.0 – 2026-11-23
 - Event quests: items used in Darkmoon Faire quests get the Darkmoon Faire icon in the "Reagent for" line and a Darkmoon Faire section with the quests and how many items they need, for example "Small Furry Paws x5" and "Copper Modulator x5". The list covers the gathered items, the crafted items and the four decks.
 - New setting "Show event quests" and command `/rst events`.
