@@ -13,6 +13,10 @@
     (SkillLineAbility.csv fra wago.tools), da LibProfessionDB har dem forkert for
     nogle opskrifter. Som standard bruges det build, spillet kører (fra WoW-mappens
     .build.info), så tallene passer til den Forever-version, man spiller.
+
+    Det item, en opskrift laver, og hvor mange den laver, tages fra Forevers
+    SpellEffect.csv (effekt 24 = create item) i samme mappe. LibProfessionDB's
+    craftedItemId skal passe med den.
 #>
 param(
     # Mappen med LibProfessionDB (mappen hedder ProfessionDB)
@@ -99,6 +103,7 @@ function Read-Core([int]$profId, [string]$path) {
                 Q = $null
                 R = New-Object 'System.Collections.Generic.SortedDictionary[int,int]'
                 N = $null
+                P = $null
             }
             $recipes[$id] = $cur
             continue
@@ -108,7 +113,8 @@ function Read-Core([int]$profId, [string]$path) {
 
         if ($line -match '^\t\t\t\["(\w+)"\] = \{$') { $field = $Matches[1]; continue }
         if ($line -match '^\t\t\t\["requiredSkill"\] = (\d+),$') { $cur.Q = [int]$Matches[1]; continue }
-        # Felter der ikke bruges (teaches, itemId, craftedItemId, tomme tabeller ...)
+        if ($line -match '^\t\t\t\["craftedItemId"\] = (\d+),$') { $cur.P = [int]$Matches[1]; continue }
+        # Felter der ikke bruges (teaches, itemId, tomme tabeller ...)
         if ($line -match '^\t\t\t\["\w+"\] = (\{\}|-?\d+|"[^"]*"|true|false),$') { continue }
         throw "Uventet linje ($where): $line"
     }
@@ -199,6 +205,52 @@ foreach ($check in @(@(129, 7929, 180, 240, "Heavy Silk Bandage"), @(129, 7928, 
     }
 }
 
+# --- Det item, opskriften laver, og antallet (SpellEffect) --------------------
+# Effekt 24 (create item): EffectItemType er itemet og EffectBasePointsF antallet
+# (0 betyder 1). Variance > 0 betyder, at antallet varierer omkring tallet.
+
+$sePath = Join-Path $Wago "SpellEffect.csv"
+if (-not (Test-Path -LiteralPath $sePath)) {
+    throw "Mangler $sePath. Hent SpellEffect som CSV fra wago.tools for build $ClientBuild."
+}
+$creates = @{}   # spell -> liste af @(item, antal, varierer)
+foreach ($row in (Import-Csv -LiteralPath $sePath -Encoding UTF8)) {
+    if ($row.Effect -ne '24' -or $row.DifficultyID -ne '0') { continue }
+    $item = [int]$row.EffectItemType
+    if ($item -le 0) { continue }
+    $n = [int][math]::Round([double]::Parse($row.EffectBasePointsF, [Globalization.CultureInfo]::InvariantCulture))
+    if ($n -lt 1) { $n = 1 }
+    $varies = [double]::Parse($row.Variance, [Globalization.CultureInfo]::InvariantCulture) -gt 0
+    $spell = [int]$row.SpellID
+    if (-not $creates.ContainsKey($spell)) { $creates[$spell] = New-Object 'System.Collections.Generic.List[object]' }
+    $creates[$spell].Add(@($item, $n, $varies))
+}
+
+# Finder opskriftens item: LibProfessionDB's craftedItemId skal være en af
+# opskriftens create item-effekter. Mangler craftedItemId, bruges effekten,
+# hvis der kun er én.
+function Get-Product([int]$spell, $recipe) {
+    $list = $creates[$spell]
+    if ($recipe.P) {
+        if (-not $list) { return @($recipe.P, 1, $false) }
+        foreach ($c in $list) { if ($c[0] -eq $recipe.P) { return $c } }
+        throw "Opskrift ${spell}: LibProfessionDB siger item $($recipe.P), men SpellEffect siger $(($list | ForEach-Object { $_[0] }) -join '/')."
+    }
+    if ($list -and $list.Count -eq 1) { return $list[0] }
+    return $null
+}
+
+foreach ($check in @(@(171, 3452, 3827, 1, "Mana Potion"), @(129, 7929, 6451, 1, "Heavy Silk Bandage"), @(202, 19800, 15997, 200, "Thorium Shells"), @(202, 3931, 4365, 2, "Coarse Dynamite"))) {
+    $p = $all | Where-Object { $_.Id -eq $check[0] } | Select-Object -First 1
+    $rec = $null
+    if ($p -and $p.Core.Recipes.ContainsKey([int]$check[1])) { $rec = $p.Core.Recipes[[int]$check[1]] }
+    $prod = if ($rec) { Get-Product $check[1] $rec } else { $null }
+    if (-not $prod -or $prod[0] -ne $check[2] -or $prod[1] -ne $check[3]) {
+        throw "Krydstjek fejlede: $($check[4]) skal lave $($check[3]) x item $($check[2]) i $sePath (build $ClientBuild)."
+    }
+}
+$source = "$source; crafted items from client build $ClientBuild"
+
 # --- Skriv Data.lua ---------------------------------------------------------
 
 $sb = New-Object System.Text.StringBuilder
@@ -217,6 +269,9 @@ W "--       build $ClientBuild); green is halfway. Used instead of d when presen
 W "--   q = required skill (missing when unknown)"
 W "--   b = true when q is borrowed from Vanilla and not confirmed for Forever"
 W "--   r = { [itemID] = count } reagents"
+W "--   p = itemID of the item the recipe makes (from WoW: Forever's SpellEffect)"
+W "--   m = how many items one craft makes (missing when 1)"
+W "--   a = true when that number varies (m is the average)"
 W "--"
 W "-- The recipe data comes from LibProfessionDB, used under its license:"
 W "--"
@@ -228,6 +283,7 @@ W "local R = {}"
 W "ns.recipes = R"
 
 $total = 0; $totalBorrowed = 0; $noName = 0; $withClient = 0
+$withProduct = 0; $makesMore = 0
 $summary = @()
 foreach ($p in $all) {
     $recipes = $p.Core.Recipes; $borrowed = $p.Core.Borrowed
@@ -246,6 +302,12 @@ foreach ($p in $all) {
         }
         $reagents = @(); foreach ($x in $r.R.GetEnumerator()) { $reagents += "[$($x.Key)]=$($x.Value)" }
         $parts.Add('r={' + ($reagents -join ',') + '}')
+        $prod = Get-Product $kv.Key $r
+        if ($prod) {
+            $parts.Add("p=$($prod[0])"); $withProduct++
+            if ($prod[1] -ne 1) { $parts.Add("m=$($prod[1])"); $makesMore++ }
+            if ($prod[2]) { $parts.Add('a=true') }
+        }
         W ("[{0}]={{{1}}}," -f $kv.Key, ($parts -join ','))
     }
     W "}"
@@ -258,5 +320,6 @@ foreach ($p in $all) {
 $summary
 "Total: $total recipes, $totalBorrowed with a borrowed requirement, $noName without an English name"
 "Forever client levels (yellow/grey): $withClient recipes, $($total - $withClient) without"
+"Crafted items: $withProduct recipes make an item, $makesMore of them more than one"
 "Source: $source"
 "Wrote $Out ($([math]::Round((Get-Item -LiteralPath $Out).Length / 1KB)) KB)"

@@ -1,8 +1,19 @@
 # Changelog – Reagent Skill Tips
 
-Author: Boomsticky
+Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
+
+## 1.9.0 – 2026-12-01
+- "Crafted with": items that a profession can make get a section with the profession, your skill in it and the reagents, also for professions you do not have. Recipes that make more than one item say how many, for example "Makes 200 per craft".
+- Prices with Auctionator (optional): what it costs to craft the item, what it costs to buy it, and which is cheaper ("Crafting saves" or "Buying saves"). The prices come from Auctionator's latest auction house scan and the vendor prices it has seen. Each reagent uses the cheaper of the vendor and the AH price. Hold Shift to see the price of each reagent, where it comes from and how old the prices are.
+- Missing prices are shown as missing, never as a wrong number: "at least" when a reagent has no price, "no price" next to that reagent, and "not seen on AH" when the item itself has no price. Prices older than 10 days are always marked.
+- Built-in vendor prices for 52 common reagents that vendors sell (thread, dyes, vials, flux, spices, salt and more), used until Auctionator has seen them at a vendor.
+- Without Auctionator, "Crafted with" still shows the profession and the reagents, without prices.
+- New settings tab "Crafting" with "Show how items are crafted" and "Show prices (Auctionator)", and Mana Potion in the preview. New commands `/rst crafted` and `/rst prices`. `/rst item` also shows how the item is crafted.
+- The crafted items and how many a recipe makes come from WoW: Forever's own client data (build 1.60.1.71139), and the vendor prices too.
+- The author name is now Fenthras.
+- Restart WoW completely after installing, because there is a new file.
 
 ## 1.8.0 – 2026-11-28
 - New settings window with a modern, compact design in slate and steel blue with rounded corners: a sidebar with the tabs Tooltip, Professions, Classes and events, and Appearance, and the settings grouped in cards with switches. Hover over a setting to see what it does.

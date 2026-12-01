@@ -1,8 +1,8 @@
 # Reagent Skill Tips
 
-A World of Warcraft: Forever addon that shows in the item tooltip what a reagent is used for: which professions, which recipes and at which skill levels, and which class spells use it. The recipes are coloured for your character's current skill, so you can see at a glance whether a material is useful for levelling a profession.
+A World of Warcraft: Forever addon that shows in the item tooltip what a reagent is used for: which professions, which recipes and at which skill levels, and which class spells use it. The recipes are coloured for your character's current skill, so you can see at a glance whether a material is useful for levelling a profession. For items a profession can make, it shows how they are crafted and, with Auctionator, whether crafting or buying is cheaper.
 
-Author: Boomsticky · Game: WoW: Forever (interface 16001) · License: MIT
+Author: Fenthras · Game: WoW: Forever (interface 16001) · License: MIT
 
 ## Example
 
@@ -25,6 +25,8 @@ The four numbers are the skill levels where the recipe turns **orange, yellow, g
 - **Known recipes are marked** with a green check, unknown ones with a red cross. Open each profession window once so the addon can see your recipes.
 - **Class spell reagents**, for example Light Feather for Slow Fall (Mage) and Levitate (Priest), Shiny Fish Scales for Water Breathing, Soul Shards and Rogue poisons. Each class is shown in its class colour with the level the spell is learned at. Spells your own class is not high enough level for are red.
 - **Event quests**: items used in Darkmoon Faire quests (for example Small Furry Paw, Copper Modulator and the decks) show the Darkmoon Faire icon and the quests with how many items they need.
+- **Crafted with**: items a profession can make show the profession, your skill in it and the reagents, also for professions you do not have.
+- **Craft or buy (with Auctionator)**: what it costs to craft the item, what it costs to buy it, and which is cheaper. Each reagent uses the cheaper of the vendor and the auction house price from Auctionator's latest scan. Hold Shift to see each reagent's price and how old the prices are. Common vendor reagents have built-in vendor prices. Missing prices are shown as "at least", "no price" or "not seen on AH", never as a wrong number. Auctionator is optional: without it, the profession and reagents are still shown.
 - Your own professions and class are listed first. `x2` shows when a recipe or spell uses more than one of the item.
 - **Hold Shift** to see all recipes. Without Shift, the list starts at the first recipe that is not grey for you.
 - Works in normal item tooltips and in chat links.
@@ -42,11 +44,12 @@ Versions before 1.4.0 needed LibProfessionDB. You can uninstall it (and Ace3 and
 
 ## Settings
 
-Click the minimap button, or open **Esc → Options → AddOns → Reagent Skill Tips**. The settings are split into tabs, and the settings window shows a live preview of a tooltip while you change them (choose Silk Cloth, Light Feather or Small Furry Paw above it). Hover over a setting to see what it does.
+Click the minimap button, or open **Esc → Options → AddOns → Reagent Skill Tips**. The settings are split into tabs, and the settings window shows a live preview of a tooltip while you change them (choose Silk Cloth, Light Feather, Small Furry Paw or Mana Potion above it). Hover over a setting to see what it does.
 
 - **Tooltip**: show info in tooltips, compact view (only icons until you hold Shift), how many recipes are shown without Shift (1–30), reagent counts (x2), skill numbers, grey recipes and known recipes.
 - **Professions**: only my own professions, or turn each profession on or off.
 - **Classes and events**: class spells (Off, All classes or My class), and event quests (Darkmoon Faire).
+- **Crafting**: show how items are crafted, and show prices (needs Auctionator).
 - **Appearance**: background transparency (0–100%) of tooltips that show Reagent Skill Tips info (0% is a fully solid background; text, icons and the border stay fully visible), and the minimap icon.
 
 Changes are saved when you click **Save**. **Reset to defaults** sets everything back to the default values. Settings are saved per character.
@@ -63,6 +66,8 @@ Changes are saved when you click **Save**. **Reset to defaults** sets everything
 | `/rst transparency <0-100>` | Set the background transparency of tooltips with reagent info |
 | `/rst classes [all \| mine \| off]` | Class spells in tooltips: all classes, only your class or off (no word: on/off) |
 | `/rst events` | Turn the event quests (Darkmoon Faire) on or off |
+| `/rst crafted` | Turn "Crafted with" on or off |
+| `/rst prices` | Turn the craft and buy prices on or off (needs Auctionator) |
 | `/rst status` | Check the recipe data, your skills and known recipes |
 | `/rst debug` | Show error messages in chat |
 
@@ -83,7 +88,7 @@ The recipe data in `Data.lua` is generated from LibProfessionDB's Forever data. 
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-data.ps1
 ```
 
-The script reads `World of Warcraft\_forever_\Interface\AddOns\ProfessionDB` (use `-ProfessionDB <folder>` for another location) and `SkillLineAbility.csv` from WoW: Forever's client data for the same build (exported from wago.tools, see below; use `-Wago <folder>` for another location), takes only the fields the addon uses, and rewrites `Data.lua`. It stops with an error instead of writing a broken file if the data format has changed. `/rst status` in the game shows which data version is built in.
+The script reads `World of Warcraft\_forever_\Interface\AddOns\ProfessionDB` (use `-ProfessionDB <folder>` for another location) and `SkillLineAbility.csv` and `SpellEffect.csv` from WoW: Forever's client data for the same build (exported from wago.tools, see below; use `-Wago <folder>` for another location), takes only the fields the addon uses, and rewrites `Data.lua`. `SpellEffect.csv` gives the item each recipe makes and how many. It stops with an error instead of writing a broken file if the data format has changed. `/rst status` in the game shows which data version is built in.
 
 The class spell data in `ClassData.lua` is generated from WoW: Forever's own client data. Export these four tables as CSV from [wago.tools](https://wago.tools) for the Forever build (the "CSV" button on each table page): `SpellReagents`, `SkillLineAbility`, `SkillLine` and `SpellLevels`. Put them in one folder (default: `wago-<build>` next to the repository folder) and run:
 
@@ -92,6 +97,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-class-data.ps1 -
 ```
 
 Use `-Wago <folder>` for another location. The script takes the spells of the class skill lines (and Rogue poisons), links them to their reagents and levels, and checks a few known cases (Light Feather for Slow Fall and Levitate, Fish Oil for Water Walking) before it writes `ClassData.lua`.
+
+The vendor prices in `VendorData.lua` are generated by `tools\build-vendor-data.ps1` from `ItemSparse.csv` (wago.tools, same folder): the normal price per item (`BuyPrice / VendorStackCount`) for the reagents in the script's list of items that vendors sell without a limit. The client data does not say which items vendors sell, so that list is kept by hand. Run the script with `-AuctionatorCache <path to Auctionator.lua in WTF\Account\<account>\SavedVariables>` to see reagents that Auctionator has seen at a vendor but that are not on the list yet.
 
 The event quest list in `EventData.lua` is written by hand. The Darkmoon Faire entries come from the Wowhead Classic quest pages. To add an event, add it to `ns.events` and its items to `ns.eventReagents` (the format is described at the top of the file).
 

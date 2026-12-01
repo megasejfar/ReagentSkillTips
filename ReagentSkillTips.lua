@@ -1,6 +1,6 @@
 --[[
     Reagent Skill Tips  (WoW: Forever)
-    Author: Boomsticky
+    Author: Fenthras
 
     Viser i item-tooltippen for et reagens:
       * hvilke professions det bruges i (med ikoner)
@@ -9,9 +9,15 @@
       * opskriftsnavnet farvet efter din karakters skill
         (rød = for lav skill, orange, gul, grøn, grå)
 
+    Og for et item, der kan craftes ("Crafted with"):
+      * hvilken profession der laver det, og hvilke reagenser der skal til
+      * med Auctionator installeret: hvad det koster at crafte, hvad det
+        koster at købe, og hvad der er billigst
+
     Opskriftsdata ligger i Data.lua, som er bygget ud fra LibProfessionDB
     (alle Forevers opskrifter læst fra spillets egne filer). Addonet har
-    ingen afhængigheder af andre addons.
+    ingen afhængigheder af andre addons. Auctionator er valgfri og bruges
+    kun til priser gennem dens offentlige API.
 ]]
 
 local ADDON_NAME, ns = ...
@@ -54,6 +60,8 @@ local DEFAULTS = {
     showClassSpells  = true,  -- class-spells i tooltippen
     onlyMyClass      = false, -- kun egen class (når class-spells vises)
     showEvents       = true,  -- event-quests (fx Darkmoon Faire) i tooltippen
+    showCrafted      = true,  -- "Crafted with" på items, der kan craftes
+    showPrices       = true,  -- priser fra Auctionator i "Crafted with"
     showMinimap      = true,  -- vis knappen ved minimap
     minimapAngle     = 220,   -- knappens placering rundt om minimap (grader)
     debug            = false,
@@ -69,6 +77,25 @@ local L = {
     ALL_GREY    = "all recipes are grey for you",
     SCAN_HINT   = "Open your profession window once to mark known recipes.",
     NO_DATA     = "the recipe data (Data.lua) was not loaded. Reinstall Reagent Skill Tips.",
+    CRAFTED_WITH  = "Crafted with %s",
+    CRAFTED_ICONS = "Crafted with:",
+    MAKES         = "Makes %d per craft",
+    MAKES_ABOUT   = "Makes about %d per craft",
+    CRAFT_COST    = "Craft cost",
+    BUY_PRICE     = "Buy price",
+    AT_LEAST      = "at least",
+    NO_PRICE      = "no price",
+    NO_PRICES     = "no prices yet - scan the AH",
+    NOT_ON_AH     = "not seen on AH",
+    CRAFT_SAVES   = "Crafting saves",
+    BUY_SAVES     = "Buying saves",
+    BUY_SAVES_MIN = "Buying saves at least",
+    SRC_AH        = "AH",
+    SRC_VENDOR    = "vendor",
+    PRICES_TODAY  = "Prices from Auctionator, scanned today",
+    PRICES_DAY    = "Prices from Auctionator, scanned 1 day ago",
+    PRICES_DAYS   = "Prices from Auctionator, scanned %d days ago",
+    PRICES_OLD    = "Prices from Auctionator, over 3 weeks old",
 }
 
 -- Farver (samme som Blizzards profession-farver) + rød for "kan ikke endnu"
@@ -119,7 +146,8 @@ local S = { hiddenProfs = {}, known = {}, scannedProfs = {} }   -- gemmes pr. ka
 for k, v in pairs(DEFAULTS) do S[k] = v end
 
 local index                        -- [itemID] = { {e = opskrift, n = antal}, ... }
-local recipeCount, reagentCount = 0, 0
+local products                     -- [itemID] = { {e = opskrift, m = antal pr. craft, a = varierer, r = reagenser}, ... }
+local recipeCount, reagentCount, productCount = 0, 0, 0
 local placeholderCount, droppedCount = 0, 0   -- til /rst status
 local indexProfs = {}              -- professions der har opskrifter med reagenser
 local recipeProf = {}              -- [spellID] = skillLine (alle opskrifter)
@@ -276,6 +304,7 @@ local function BuildIndex()
     if type(data) ~= "table" then return false, L.NO_DATA end
 
     local newIndex, recipes, reagents, profs = {}, 0, 0, {}
+    local newProducts, nProducts = {}, 0
     local placeholders, dropped = 0, 0
     local profOf, byName = {}, {}
     for profId, list in pairs(data) do
@@ -298,7 +327,24 @@ local function BuildIndex()
                 uses[#uses + 1] = { e = entry, n = count }
                 profs[profId] = true
             end
+            -- Det item, opskriften laver ("Crafted with")
+            if type(recipe.p) == "number" and type(recipe.r) == "table" and next(recipe.r) then
+                local made = newProducts[recipe.p]
+                if not made then
+                    made = {}
+                    newProducts[recipe.p] = made
+                    nProducts = nProducts + 1
+                end
+                made[#made + 1] = { e = entry, m = recipe.m or 1, a = recipe.a and true or false, r = recipe.r }
+            end
         end
+    end
+    for _, list in pairs(newProducts) do
+        table.sort(list, function(a, b)
+            local ka, kb = SortKey(a.e), SortKey(b.e)
+            if ka ~= kb then return ka < kb end
+            return a.e.name < b.e.name
+        end)
     end
 
     for _, list in pairs(newIndex) do
@@ -311,6 +357,7 @@ local function BuildIndex()
 
     if recipes == 0 then return false, L.NO_DATA end
     index, recipeCount, reagentCount, indexProfs = newIndex, recipes, reagents, profs
+    products, productCount = newProducts, nProducts
     placeholderCount, droppedCount = placeholders, dropped
     recipeProf, recipeByName = profOf, byName
     return true
@@ -547,7 +594,265 @@ local function EventUses(itemID)
 end
 
 ------------------------------------------------------------------------
--- Tooltip
+-- Priser. De kommer fra Auctionator (valgfri) gennem dens offentlige API:
+-- AH-prisen fra seneste scan og de vendor-priser, Auctionator har set hos
+-- en vendor. Kender Auctionator ikke en vendor-pris, bruges normalprisen
+-- fra VendorData.lua. Den billigste af vendor- og AH-prisen bruges, ligesom
+-- Auctionator selv gør i profession-vinduet på Forever. Uden Auctionator
+-- vises ingen priser.
+------------------------------------------------------------------------
+
+local AUCTIONATOR_CALLER = "Reagent Skill Tips"
+local OLD_AGE  = 22   -- Auctionator giver ingen alder over 21 dage
+local WARN_AGE = 10   -- ældre priser nævnes altid (Auctionator advarer også ved over 10 dage)
+local pendingItemNames = false   -- et item-navn manglede; tooltippen opdateres, når det kommer
+
+local function AuctionatorAPI()
+    local a = rawget(_G, "Auctionator")
+    local api = type(a) == "table" and type(a.API) == "table" and a.API.v1 or nil
+    if type(api) == "table" and type(api.GetAuctionPriceByItemID) == "function" then return api end
+    return nil
+end
+
+local function CallAuctionator(api, fn, itemID)
+    local f = api[fn]
+    if type(f) ~= "function" then return nil end
+    local ok, v = pcall(f, AUCTIONATOR_CALLER, itemID)
+    if ok and type(v) == "number" then return v end
+    return nil
+end
+
+-- Prisen for ét stk.: den laveste af vendor-prisen og AH-prisen. Giver
+-- pris, kilde, den anden (dyrere) pris og AH-prisens alder i dage.
+local function ItemPrice(api, itemID)
+    local vendor = CallAuctionator(api, "GetVendorPriceByItemID", itemID)
+    if not vendor or vendor <= 0 then vendor = ns and ns.vendorPrices and ns.vendorPrices[itemID] or nil end
+    local ah = CallAuctionator(api, "GetAuctionPriceByItemID", itemID)
+    if ah and ah <= 0 then ah = nil end
+    if vendor and (not ah or vendor <= ah) then return vendor, L.SRC_VENDOR, ah, nil end
+    if ah then
+        local age
+        if type(api.GetAuctionAgeByItemID) == "function" then
+            age = CallAuctionator(api, "GetAuctionAgeByItemID", itemID) or OLD_AGE
+        end
+        return ah, L.SRC_AH, vendor, age
+    end
+    return nil
+end
+
+-- Beløb i guld, sølv og kobber (med spillets mønt-ikoner, hvis muligt)
+local function MoneyText(copper)
+    local c = math.floor((copper or 0) + 0.5)
+    local prefix = ""
+    if c < 1 then c, prefix = 1, "< " end
+    if GetCoinTextureString then
+        local ok, s = pcall(GetCoinTextureString, c)
+        if ok and type(s) == "string" and s ~= "" then return prefix .. s end
+    end
+    local g, s, cc = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = g .. "|cffffd700g|r" end
+    if s > 0 then parts[#parts + 1] = s .. "|cffc7c7cfs|r" end
+    if cc > 0 or #parts == 0 then parts[#parts + 1] = cc .. "|cffeda55fc|r" end
+    return prefix .. table.concat(parts, " ")
+end
+
+-- Itemets navn på spillerens sprog. Kender spillet det ikke endnu, hentes
+-- det, og tooltippen opdateres, når det kommer (GET_ITEM_INFO_RECEIVED).
+local function ItemName(itemID)
+    local name
+    if C_Item and C_Item.GetItemNameByID then
+        local ok, v = pcall(C_Item.GetItemNameByID, itemID)
+        if ok then name = v end
+    end
+    if (type(name) ~= "string" or name == "") and GetItemInfo then
+        local ok, v = pcall(GetItemInfo, itemID)
+        if ok then name = v end
+    end
+    if type(name) == "string" and name ~= "" then return name end
+    pendingItemNames = true
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
+    return "Item " .. tostring(itemID)
+end
+
+------------------------------------------------------------------------
+-- Tooltip: "Crafted with" for items, der kan craftes
+------------------------------------------------------------------------
+
+-- Opskriftens reagenser sorteret efter navn, evt. med pris pr. reagens
+local function ReagentRows(u, api)
+    local rows = {}
+    for rid, n in pairs(u.r) do
+        local row = { id = rid, n = n, name = ItemName(rid) }
+        if api then row.price, row.src, row.other, row.age = ItemPrice(api, rid) end
+        rows[#rows + 1] = row
+    end
+    table.sort(rows, function(a, b)
+        if a.name ~= b.name then return a.name < b.name end
+        return a.id < b.id
+    end)
+    return rows
+end
+
+-- Prisen pr. item for én opskrift: summen af de kendte reagens-priser
+-- delt med antallet, opskriften laver. Giver også antal reagenser med og
+-- uden pris og den ældste AH-pris (dage).
+local function CraftCost(u, rows)
+    local total, priced, missing, oldest = 0, 0, 0, nil
+    for _, row in ipairs(rows) do
+        if row.price then
+            total = total + row.price * row.n
+            priced = priced + 1
+            if row.age and (not oldest or row.age > oldest) then oldest = row.age end
+        else
+            missing = missing + 1
+        end
+    end
+    return total / math.max(1, u.m), priced, missing, oldest
+end
+
+local function AddCraftInfo(tooltip, itemID, forceExpanded)
+    if not forceExpanded and (not S.enabled or not S.showCrafted) then return false end
+    if not EnsureIndex() or not products then return false end
+    local made = products[itemID]
+    if not made then return false end
+
+    local skills, localNames = GetPlayerSkills()
+    local expanded = forceExpanded or (IsShiftKeyDown and IsShiftKeyDown())
+    local api = (forceExpanded or S.showPrices) and AuctionatorAPI() or nil
+
+    -- Egne professions først. Filteret for professions bruges ikke her:
+    -- "Crafted with" er netop til items fra professions, man ikke selv har.
+    local list = {}
+    for i, u in ipairs(made) do list[i] = u end
+    table.sort(list, function(a, b)
+        local oa, ob = skills[a.e.profId] ~= nil, skills[b.e.profId] ~= nil
+        if oa ~= ob then return oa end
+        local ka, kb = SortKey(a.e), SortKey(b.e)
+        if ka ~= kb then return ka < kb end
+        return a.e.id < b.e.id
+    end)
+
+    -- Kompakt visning: én linje med ikonerne og (hvis den kendes) prisen
+    if S.compact and not expanded then
+        local icons, seen = {}, {}
+        for _, u in ipairs(list) do
+            if not seen[u.e.profId] then
+                seen[u.e.profId] = true
+                icons[#icons + 1] = IconString(u.e.profId, 16)
+            end
+        end
+        local left = L.CRAFTED_ICONS .. " " .. table.concat(icons, " ")
+        local right
+        if api then
+            local per, priced, missing = CraftCost(list[1], ReagentRows(list[1], api))
+            if priced > 0 and missing == 0 then right = MoneyText(per) end
+        end
+        if right then tooltip:AddDoubleLine(left, right, 1, 0.82, 0, 1, 1, 1)
+        else tooltip:AddLine(left, 1, 0.82, 0) end
+        return true
+    end
+
+    local shown = expanded and #list or math.min(#list, 3)
+    -- bestComplete: billigste opskrift med alle priser. bestLower: laveste
+    -- "mindst"-pris blandt opskrifter med mindst én pris. unpriced: en
+    -- opskrift uden nogen priser (så vides det ikke, hvad der er billigst).
+    local unpriced, bestComplete, bestLower, oldest = false, nil, nil, nil
+    for i = 1, shown do
+        local u = list[i]
+        local p = u.e.profId
+        local skill = skills[p]
+        local right = skill and ("|cffffffff" .. skill .. "|r") or ("|cff808080" .. L.NOT_LEARNED .. "|r")
+        tooltip:AddDoubleLine(IconString(p, 14) .. " " .. string.format(L.CRAFTED_WITH, ProfName(p, localNames)), right, 1, 0.82, 0)
+        if u.m ~= 1 then
+            tooltip:AddLine("    " .. string.format(u.a and L.MAKES_ABOUT or L.MAKES, u.m), 0.6, 0.6, 0.6)
+        end
+
+        local rows = ReagentRows(u, api)
+        if not api then
+            -- Uden priser: reagenserne med antal
+            for _, row in ipairs(rows) do
+                tooltip:AddDoubleLine("    " .. row.name, "|cff999999x" .. row.n .. "|r", 1, 1, 1)
+            end
+        else
+            local per, priced, missing, age = CraftCost(u, rows)
+            if age and (not oldest or age > oldest) then oldest = age end
+            local costText
+            if priced == 0 then
+                costText = "|cff808080" .. L.NO_PRICES .. "|r"
+                unpriced = true
+            elseif missing > 0 then
+                costText = "|cff808080" .. L.AT_LEAST .. "|r " .. MoneyText(per)
+                if not bestLower or per < bestLower then bestLower = per end
+            else
+                costText = MoneyText(per)
+                if not bestComplete or per < bestComplete then bestComplete = per end
+                if not bestLower or per < bestLower then bestLower = per end
+            end
+            tooltip:AddDoubleLine("    " .. L.CRAFT_COST, costText, 1, 1, 1, 1, 1, 1)
+
+            -- Med Shift: hvert reagens med pris og kilde
+            if expanded then
+                for _, row in ipairs(rows) do
+                    local left = "        " .. row.name
+                    if row.n > 1 then left = left .. " |cffbbbbbbx" .. row.n .. "|r" end
+                    local r
+                    if row.price then
+                        r = MoneyText(row.price * row.n) .. " |cff808080" .. row.src
+                        if row.other then
+                            local otherSrc = (row.src == L.SRC_AH) and L.SRC_VENDOR or L.SRC_AH
+                            r = r .. " (" .. otherSrc .. " " .. MoneyText(row.other * row.n) .. ")"
+                        end
+                        r = r .. "|r"
+                    else
+                        r = "|cff808080" .. L.NO_PRICE .. "|r"
+                    end
+                    tooltip:AddDoubleLine(left, r, 0.8, 0.8, 0.8)
+                end
+            end
+        end
+    end
+    if shown < #list then
+        tooltip:AddLine(string.format(L.MORE, #list - shown), 0.6, 0.6, 0.6)
+    end
+
+    if api then
+        -- Hvad det koster at købe itemet, og hvad der er billigst
+        local buy, buySrc, _, buyAge = ItemPrice(api, itemID)
+        if buyAge and (not oldest or buyAge > oldest) then oldest = buyAge end
+        if buy then
+            tooltip:AddDoubleLine("    " .. L.BUY_PRICE, MoneyText(buy) .. " |cff808080" .. buySrc .. "|r", 1, 1, 1, 1, 1, 1)
+            -- Den billigste opskrift er kendt, når en opskrift med alle priser
+            -- ikke er dyrere end nogen anden opskrifts "mindst"-pris
+            if not unpriced and bestComplete and bestComplete <= bestLower then
+                local diff = buy - bestComplete
+                if diff >= 0.5 then
+                    tooltip:AddDoubleLine("    " .. L.CRAFT_SAVES, MoneyText(diff), 0.25, 0.75, 0.25, 0.25, 0.75, 0.25)
+                elseif diff <= -0.5 then
+                    tooltip:AddDoubleLine("    " .. L.BUY_SAVES, MoneyText(-diff), 1, 0.5, 0.25, 1, 0.5, 0.25)
+                end
+            elseif not unpriced and bestLower and bestLower - buy >= 0.5 then
+                -- Selv de kendte reagenser koster mere end itemet
+                tooltip:AddDoubleLine("    " .. L.BUY_SAVES_MIN, MoneyText(bestLower - buy), 1, 0.5, 0.25, 1, 0.5, 0.25)
+            end
+        else
+            tooltip:AddDoubleLine("    " .. L.BUY_PRICE, "|cff808080" .. L.NOT_ON_AH .. "|r", 1, 1, 1)
+        end
+        -- Hvor gamle AH-priserne er (med Shift, eller altid når de er gamle)
+        if oldest and (expanded or oldest > WARN_AGE) then
+            local text
+            if oldest >= OLD_AGE then text = L.PRICES_OLD
+            elseif oldest == 0 then text = L.PRICES_TODAY
+            elseif oldest == 1 then text = L.PRICES_DAY
+            else text = string.format(L.PRICES_DAYS, oldest) end
+            tooltip:AddLine("    " .. text, 0.6, 0.6, 0.6)
+        end
+    end
+    return true
+end
+
+------------------------------------------------------------------------
+-- Tooltip: "Reagent for"
 ------------------------------------------------------------------------
 
 local function AddReagentInfo(tooltip, itemID, forceExpanded)
@@ -854,15 +1159,15 @@ local function OnTooltipItem(tooltip, data)
     end
     if type(itemID) ~= "number" then return end
 
+    -- "Crafted with" (hvordan itemet laves) før "Reagent for" (hvad det bruges til)
+    local okCraft, crafted = pcall(AddCraftInfo, tooltip, itemID)
+    if not okCraft and S.debug then Print(crafted) end
     local ok, result = pcall(AddReagentInfo, tooltip, itemID)
-    if ok then
-        if result then
-            shownOn[tooltip] = true
-            local okFade, err = pcall(ApplyTooltipFade, tooltip)
-            if not okFade and S.debug then Print(err) end
-        end
-    elseif S.debug then
-        Print(result)
+    if not ok and S.debug then Print(result) end
+    if (okCraft and crafted) or (ok and result) then
+        shownOn[tooltip] = true
+        local okFade, err = pcall(ApplyTooltipFade, tooltip)
+        if not okFade and S.debug then Print(err) end
     end
 end
 
@@ -1024,7 +1329,7 @@ local CHECKS = {
     enabled = { label = "Show info in tooltips",
         tip = "Turn all Reagent Skill Tips lines in item tooltips on or off." },
     compact = { label = "Compact view",
-        tip = "Show only the \"Reagent for\" line with the icons. Hold Shift while you hover over an item to see the recipes." },
+        tip = "Show only the \"Reagent for\" and \"Crafted with\" lines with the icons. Hold Shift while you hover over an item to see the recipes." },
     showCounts = { label = "Show reagent counts",
         tip = "Show how many of the item a recipe, spell or quest uses (x2), when it is more than one." },
     hideNumbers = { label = "Show skill numbers", invert = true,
@@ -1037,6 +1342,10 @@ local CHECKS = {
         tip = "Show all professions this character has learned and no others. The list below is not used while this is on." },
     showEvents = { label = "Show event quests",
         tip = "Show which event quests use the item, for example the Darkmoon Faire quests where you turn in items for prize tickets." },
+    showCrafted = { label = "Show how items are crafted",
+        tip = "Show a \"Crafted with\" section on items that a profession can make: the profession and the reagents. Also for professions you do not have." },
+    showPrices = { label = "Show prices (Auctionator)",
+        tip = "Show what it costs to craft the item, what it costs to buy it, and which is cheaper. The prices come from Auctionator's latest auction house scan and the vendor prices it has seen. Each reagent uses the cheaper of the vendor and AH price. Hold Shift to see the price of each reagent. Needs Auctionator." },
     showMinimap = { label = "Show minimap icon",
         tip = "Show the Reagent Skill Tips button at the minimap. You can always open the settings with /rst config." },
 }
@@ -1044,8 +1353,8 @@ local CHECKS = {
 -- Felter der redigeres i vinduet (ud over de fravalgte professions)
 local SETTING_KEYS = {
     "enabled", "compact", "showCounts", "hideNumbers", "hideGrey", "showKnown",
-    "showUnlearned", "showClassSpells", "onlyMyClass", "showEvents", "showMinimap",
-    "maxPerProfession", "tooltipTransparency",
+    "showUnlearned", "showClassSpells", "onlyMyClass", "showEvents", "showCrafted",
+    "showPrices", "showMinimap", "maxPerProfession", "tooltipTransparency",
 }
 
 local TRANSPARENCY_STEP = 5
@@ -1314,6 +1623,7 @@ local TABS = {
     { key = "tooltip",    title = "Tooltip",            preview = 4306 },  -- Silk Cloth
     { key = "profs",      title = "Professions",        preview = 4306 },
     { key = "classes",    title = "Classes and events", preview = 17056 }, -- Light Feather
+    { key = "crafting",   title = "Crafting",           preview = 3827 },  -- Mana Potion
     { key = "appearance", title = "Appearance",         preview = 4306 },
 }
 -- Knapperne over forhåndsvisningen
@@ -1321,6 +1631,7 @@ local PREVIEW_ITEMS = {
     { id = 4306,  text = "Silk Cloth" },
     { id = 17056, text = "Light Feather" },
     { id = 5134,  text = "Small Furry Paw" },
+    { id = 3827,  text = "Mana Potion" },
 }
 local lastTab = "tooltip"      -- fanen huskes, så længe spillet kører
 local previewCount = 0
@@ -1608,6 +1919,27 @@ local function BuildSettingsContent(holder, opts)
         Done(page, y + 10)
     end
 
+    -- Fanen "Crafting": "Crafted with" og priser fra Auctionator -----------
+    do
+        local page, y = NewPage("crafting"), 0
+        local card
+        y = Header(page, y, "Crafted items")
+        card = NewCard(page, y)
+        SwitchRow(card, "showCrafted")
+        local priceRow, priceSwitch = SwitchRow(card, "showPrices")
+        ctl.priceRow, ctl.priceSwitch = priceRow, priceSwitch
+        y = EndCard(card, y)
+        -- Om Auctionator er installeret (teksten sættes i ctl:Refresh)
+        local note = Text(page, 11, C.muted)
+        note:SetPoint("TOPLEFT", 2, y)
+        note:SetWidth(pageW - 4)
+        note:SetJustifyH("LEFT")
+        if note.SetWordWrap then note:SetWordWrap(true) end
+        ctl.priceNote = note
+        y = y - 30
+        Done(page, y + 10)
+    end
+
     -- Fanen "Appearance" ----------------------------------------------------
     do
         local page, y = NewPage("appearance"), 0
@@ -1630,6 +1962,7 @@ local function BuildSettingsContent(holder, opts)
     local preview, previewPanel
     local bodyH = math.max(pagesH + 2 * PAD, #TABS * 26 + 20)
     local prevW = PREV_W   -- forhåndsvisningens bredde (gøres større i ctl:FitPreview)
+    local minPrevW = PREV_W   -- mindst så bred, at item-knapperne er på én linje
     if opts.preview then
         previewCount = previewCount + 1
         local ok, tt = pcall(CreateFrame, "GameTooltip", "ReagentSkillTipsPreview" .. previewCount, holder, "GameTooltipTemplate")
@@ -1665,6 +1998,9 @@ local function BuildSettingsContent(holder, opts)
                 ctl.chips[#ctl.chips + 1] = chip
             end
             ctl.previewTop = cy - 16 - 8   -- 8 pixel under knapperne
+            -- Panelet (prevW - 2 bredt) skal have plads til knapperne og PAD til højre
+            minPrevW = math.max(PREV_W, math.ceil(cx - 4 + PAD + 2))
+            prevW = minPrevW
         end
     end
     local baseBodyH = bodyH   -- højden uden hensyn til previewets størrelse
@@ -1730,6 +2066,7 @@ local function BuildSettingsContent(holder, opts)
         S = temp
         local ok, err = pcall(function()
             if preview.SetItemByID then preview:SetItemByID(itemID) else preview:SetHyperlink("item:" .. itemID) end
+            AddCraftInfo(preview, itemID, false)
             AddReagentInfo(preview, itemID, false)
             ApplyTooltipFade(preview)
         end)
@@ -1766,18 +2103,18 @@ local function BuildSettingsContent(holder, opts)
                 enabled = true, compact = false, hideGrey = false, hideNumbers = false,
                 showCounts = true, showKnown = true, showUnlearned = true,
                 showClassSpells = true, onlyMyClass = false, showEvents = true,
-                maxPerProfession = MAX_LINES,
+                showCrafted = true, showPrices = true, maxPerProfession = MAX_LINES,
             }, {})
             maxW, maxH = math.max(maxW, w), math.max(maxH, h)
         end
         -- Højst så stort, at vinduet er på skærmen
         local screenW = UIParent and UIParent:GetWidth() or 1024
         local screenH = UIParent and UIParent:GetHeight() or 768
-        local w = math.max(PREV_W, math.ceil(maxW) + 2 * PAD + 2)
+        local w = math.max(minPrevW, math.ceil(maxW) + 2 * PAD + 2)
         w = math.min(w, math.floor(screenW - SIDE_W - PAGE_W - 40))
         local h = math.max(baseBodyH, math.ceil(-self.previewTop + maxH + PAD))
         h = math.min(h, math.floor(screenH - HEAD_H - FOOT_H - 40))
-        SetLayout(math.max(PREV_W, w), math.max(baseBodyH, h))
+        SetLayout(math.max(minPrevW, w), math.max(baseBodyH, h))
     end
 
     function ctl:UpdatePreview()
@@ -1839,6 +2176,18 @@ local function BuildSettingsContent(holder, opts)
         end
         self.allBtn:SetAlpha(ownOnly and 0.35 or 1)
         self.noneBtn:SetAlpha(ownOnly and 0.35 or 1)
+
+        -- Priserne kræver Auctionator og "Show how items are crafted"
+        local hasAuctionator = AuctionatorAPI() ~= nil
+        local pricesUsable = hasAuctionator and v.showCrafted and true or false
+        self.priceSwitch:SetUsable(pricesUsable)
+        local pc = pricesUsable and C.text or C.muted
+        self.priceRow.label:SetTextColor(pc[1], pc[2], pc[3])
+        if hasAuctionator then
+            self.priceNote:SetText("Prices come from Auctionator's latest auction house scan and the vendor prices it has seen. Hold Shift to see each reagent.")
+        else
+            self.priceNote:SetText("Auctionator is not installed, so no prices are shown. The profession and the reagents are still shown.")
+        end
 
         for _, s in ipairs(self.sliders) do
             s:SetValueQuiet(v[s.key])
@@ -1995,6 +2344,17 @@ local function Status()
     local eventItems = 0
     for _ in pairs(ns and ns.eventReagents or {}) do eventItems = eventItems + 1 end
     Print("event quest data: " .. eventItems .. " items")
+    EnsureIndex()
+    Print(string.format("crafted items: %d items can be crafted (%s)", productCount,
+        S.showCrafted and "shown" or "hidden"))
+    local vendorItems = 0
+    for _ in pairs(ns and ns.vendorPrices or {}) do vendorItems = vendorItems + 1 end
+    Print("vendor price data: " .. tostring(ns and ns.vendorSource or "NOT loaded"))
+    if AuctionatorAPI() then
+        Print("Auctionator: found, prices " .. (S.showPrices and "shown" or "hidden"))
+    else
+        Print("Auctionator: not installed, no prices (" .. vendorItems .. " built-in vendor prices are used with Auctionator)")
+    end
     -- Tooltippens baggrund lige nu (Blizzards værdier, når vi ikke har ændret den)
     pcall(function()
         local center = GameTooltip and GameTooltip.NineSlice and GameTooltip.NineSlice.Center
@@ -2046,6 +2406,8 @@ local function Help()
     print("  /rst transparency <0-100>  - background transparency of tooltips with reagent info (now " .. S.tooltipTransparency .. "%)")
     print("  /rst classes [all | mine | off]  - class spells in tooltips, no word = on/off (now " .. ClassModeText() .. ")")
     print("  /rst events  - toggle event quests (Darkmoon Faire) in tooltips")
+    print("  /rst crafted  - toggle \"Crafted with\" on items a profession can make")
+    print("  /rst prices  - toggle craft and buy prices (needs Auctionator)")
     print("  /rst counts  - toggle reagent counts (x2)")
     print("  /rst grey  - toggle: hide grey recipes")
     print("  /rst compact  - toggle: only icons until you hold Shift")
@@ -2098,6 +2460,13 @@ SlashHandler = function(msg)
     elseif cmd == "events" then
         S.showEvents = not S.showEvents
         Print("event quests " .. (S.showEvents and "shown" or "hidden"))
+    elseif cmd == "crafted" then
+        S.showCrafted = not S.showCrafted
+        Print("\"Crafted with\" " .. (S.showCrafted and "shown" or "hidden"))
+    elseif cmd == "prices" then
+        S.showPrices = not S.showPrices
+        Print("prices " .. (S.showPrices and "shown" or "hidden")
+            .. (AuctionatorAPI() and "" or " (Auctionator is not installed, so no prices are shown)"))
     elseif cmd == "counts" then
         S.showCounts = not S.showCounts
         Print("counts " .. (S.showCounts and "on" or "off"))
@@ -2116,7 +2485,9 @@ SlashHandler = function(msg)
     elseif cmd == "item" then
         local id = ParseItemID(rest)
         if not id then Print("usage: /rst item <itemID or link>") return end
-        if not AddReagentInfo(ChatTip, id, true) then Print("item " .. id .. " is not used in any recipe.") end
+        local crafted = AddCraftInfo(ChatTip, id, true)
+        local used = AddReagentInfo(ChatTip, id, true)
+        if not crafted and not used then Print("item " .. id .. " is not crafted and not used in any recipe.") end
     elseif cmd == "status" then
         Status()
     elseif cmd == "rebuild" then
@@ -2239,6 +2610,7 @@ frame:RegisterEvent("MODIFIER_STATE_CHANGED")
 -- registreres hver for sig uden at fejle
 for ev in pairs(TRADE_EVENTS) do pcall(frame.RegisterEvent, frame, ev) end
 pcall(frame.RegisterEvent, frame, "NEW_RECIPE_LEARNED")
+pcall(frame.RegisterEvent, frame, "GET_ITEM_INFO_RECEIVED")
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         -- Indstillinger gemmes pr. karakter. En karakter uden gemte
@@ -2279,6 +2651,12 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "NEW_RECIPE_LEARNED" then
         if type(arg1) == "number" and EnsureIndex() and recipeProf[arg1] then
             S.known[arg1] = true
+        end
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        -- Et reagens-navn i "Crafted with" manglede: vis tooltippen igen med navnet
+        if pendingItemNames and shownOn[GameTooltip] and GameTooltip:IsShown() and GameTooltip.RefreshData then
+            pendingItemNames = false
+            pcall(GameTooltip.RefreshData, GameTooltip)
         end
     elseif event == "MODIFIER_STATE_CHANGED" then
         -- Opdater tooltippen når Shift trykkes/slippes
