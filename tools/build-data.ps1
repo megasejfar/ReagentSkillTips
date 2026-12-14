@@ -251,6 +251,39 @@ foreach ($check in @(@(171, 3452, 3827, 1, "Mana Potion"), @(129, 7929, 6451, 1,
 }
 $source = "$source; crafted items from client build $ClientBuild"
 
+# --- Krav lånt fra en "tvilling" -----------------------------------------------
+# Forever har genudgivet nogle opskrifter under nye id'er (fx Obsidian, Icebane
+# og Sylvan), og de nye versioner har intet krav i data. Har en anden opskrift i
+# samme profession samme navn og samme gul/grå (Forevers klientdata) og et kendt
+# krav, lånes det: b=true, så det vises med * (ikke bekræftet for den nye version).
+
+$twinKnown = @{}
+foreach ($p in $all) {
+    foreach ($kv in $p.Core.Recipes.GetEnumerator()) {
+        $r = $kv.Value; $ct = $clientTiers["$($p.Id):$($kv.Key)"]
+        if ($r.N -and $ct -and $null -ne $r.Q -and -not $p.Core.Borrowed.Contains($kv.Key)) {
+            $twinKnown["$($p.Id)|$($r.N)|$($ct[0])/$($ct[1])"] = $r.Q
+        }
+    }
+}
+$twinCount = 0
+foreach ($p in $all) {
+    foreach ($kv in $p.Core.Recipes.GetEnumerator()) {
+        $r = $kv.Value; $ct = $clientTiers["$($p.Id):$($kv.Key)"]
+        if (-not $r.N -or -not $ct) { continue }
+        if ($null -ne $r.Q -and -not $p.Core.Borrowed.Contains($kv.Key)) { continue }
+        $twinQ = $twinKnown["$($p.Id)|$($r.N)|$($ct[0])/$($ct[1])"]
+        if ($null -eq $twinQ) { continue }
+        $r.Q = $twinQ
+        [void]$p.Core.Borrowed.Add($kv.Key)
+        $twinCount++
+    }
+}
+$bsCore = ($all | Where-Object { $_.Id -eq 164 } | Select-Object -First 1).Core
+if (-not $bsCore.Recipes.ContainsKey(1214257) -or $bsCore.Recipes[1214257].Q -ne 300 -or -not $bsCore.Borrowed.Contains(1214257)) {
+    throw "Krydstjek fejlede: Black Grasp of the Destroyer (1214257) skal låne kravet 300 fra 27589."
+}
+
 # --- Skriv Data.lua ---------------------------------------------------------
 
 $sb = New-Object System.Text.StringBuilder
@@ -267,7 +300,8 @@ W "--   d = { orange, yellow, green, grey } skill levels from LibProfessionDB"
 W "--   c = { yellow, grey } from WoW: Forever's own client data (SkillLineAbility,"
 W "--       build $ClientBuild); green is halfway. Used instead of d when present."
 W "--   q = required skill (missing when unknown)"
-W "--   b = true when q is borrowed from Vanilla and not confirmed for Forever"
+W "--   b = true when q is borrowed (from Vanilla, or from a recipe with the same"
+W "--       name and skill levels) and not confirmed for Forever"
 W "--   r = { [itemID] = count } reagents"
 W "--   p = itemID of the item the recipe makes (from WoW: Forever's SpellEffect)"
 W "--   m = how many items one craft makes (missing when 1)"
@@ -321,5 +355,6 @@ $summary
 "Total: $total recipes, $totalBorrowed with a borrowed requirement, $noName without an English name"
 "Forever client levels (yellow/grey): $withClient recipes, $($total - $withClient) without"
 "Crafted items: $withProduct recipes make an item, $makesMore of them more than one"
+"Requirements borrowed from a recipe with the same name and skill levels: $twinCount"
 "Source: $source"
 "Wrote $Out ($([math]::Round((Get-Item -LiteralPath $Out).Length / 1KB)) KB)"

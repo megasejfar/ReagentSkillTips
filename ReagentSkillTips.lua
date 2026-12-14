@@ -144,7 +144,12 @@ local DEFAULT_PROFS = { 171, 164, 185, 333, 202, 129, 165, 186, 197 }
 
 local S = { hiddenProfs = {}, known = {}, scannedProfs = {} }   -- gemmes pr. karakter
 for k, v in pairs(DEFAULTS) do S[k] = v end
+-- Gemmes for hele kontoen (ReagentSkillTipsDB): trainerReq[spellID] =
+-- { r = krav, p = skillLine, v = build, n = træner }, samlet op hos trænere
+-- i spillet, og trainerNPCs[npcID] = { n = navn, z = zone, x, y, p, v }
+local ADB = { trainerReq = {}, trainerNPCs = {} }
 
+local allEntries = {}              -- alle opskrifter (til /rst trainer)
 local index                        -- [itemID] = { {e = opskrift, n = antal}, ... }
 local products                     -- [itemID] = { {e = opskrift, m = antal pr. craft, a = varierer, r = reagenser}, ... }
 local recipeCount, reagentCount, productCount = 0, 0, 0
@@ -203,6 +208,25 @@ local function RecipeName(id, recipe)
     return name
 end
 
+-- Spillets build ("1.60.1.71346")
+local function GameBuild()
+    if not GetBuildInfo then return "?" end
+    local version, build = GetBuildInfo()
+    if version and build then return tostring(version) .. "." .. tostring(build) end
+    return tostring(version or "?")
+end
+
+-- Forevers eget skill-krav for opskriften, som det står hos træneren.
+-- Først det, der er samlet op på denne konto, ellers det indbyggede
+-- (TrainerData.lua, bygget af tools/build-trainer-data.ps1).
+local function TrainerReq(id)
+    local t = ADB.trainerReq[id]
+    if type(t) == "table" and type(t.r) == "number" and t.r > 0 then return t.r end
+    local built = ns and ns.trainerReq and ns.trainerReq[id]
+    if type(built) == "number" and built > 0 then return built end
+    return nil
+end
+
 local function MakeEntry(profId, id, recipe)
     local name = RecipeName(id, recipe)
 
@@ -221,6 +245,10 @@ local function MakeEntry(profId, id, recipe)
     local lib = (type(d) == "table" and d[2] and d[3] and d[4]) and d or nil   -- bibliotekets {orange, gul, grøn, grå}
     local req = recipe.q
     local borrowed = req ~= nil and recipe.b == true
+    -- Kravet set hos en træner i Forever går forud for bibliotekets
+    -- (som ofte mangler eller er lånt fra Vanilla). Orange er kravet.
+    local trainer = TrainerReq(id)
+    local known = trainer
 
     -- I Forever er den grønne grænse altid midten mellem gul og grå
     -- (bekræftet med Bolt of Silk Cloth og Heavy Silk Bandage). Bibliotekets
@@ -242,6 +270,9 @@ local function MakeEntry(profId, id, recipe)
         -- man kan lære den.
         if req and ((borrowed and req > yellow) or req > grey) then
             req, borrowed, dropped = nil, false, true
+        end
+        if known then
+            orange, req, borrowed, dropped, placeholder = known, known, false, false, false
         end
         -- Ligger kravet over den gule grænse, er opskriften aldrig orange
         if orange and orange > yellow then orange = nil end
@@ -276,6 +307,11 @@ local function MakeEntry(profId, id, recipe)
             yellow = math.max(orange, math.min(y, green))
             tiers = { orange, yellow, green, grey }
         end
+        if known then
+            orange, req, borrowed, dropped, placeholder = known, known, false, false, false
+            if yellow and orange > yellow then orange = nil end
+            tiers[1] = orange
+        end
     end
 
     return {
@@ -289,6 +325,7 @@ local function MakeEntry(profId, id, recipe)
         starred     = borrowed and true or false,
         placeholder = placeholder,
         dropped     = dropped,
+        fromTrainer = trainer ~= nil,        -- kravet er Forevers eget (set hos en træner)
     }
 end
 
@@ -306,10 +343,11 @@ local function BuildIndex()
     local newIndex, recipes, reagents, profs = {}, 0, 0, {}
     local newProducts, nProducts = {}, 0
     local placeholders, dropped = 0, 0
-    local profOf, byName = {}, {}
+    local profOf, byName, entries = {}, {}, {}
     for profId, list in pairs(data) do
         for id, recipe in pairs(list) do
             local entry = MakeEntry(profId, id, recipe)
+            entries[#entries + 1] = entry
             recipes = recipes + 1
             if entry.placeholder then placeholders = placeholders + 1 end
             if entry.dropped then dropped = dropped + 1 end
@@ -359,7 +397,7 @@ local function BuildIndex()
     index, recipeCount, reagentCount, indexProfs = newIndex, recipes, reagents, profs
     products, productCount = newProducts, nProducts
     placeholderCount, droppedCount = placeholders, dropped
-    recipeProf, recipeByName = profOf, byName
+    recipeProf, recipeByName, allEntries = profOf, byName, entries
     return true
 end
 
@@ -374,6 +412,29 @@ local function EnsureIndex()
         return false, why
     end
     return true
+end
+
+-- Opskrifter uden Forevers eget krav (ukendt eller lånt fra Vanilla), pr.
+-- profession og sorteret efter skill. Bruges af /rst trainer og
+-- oversigten under Developer options.
+local function MissingByProfession()
+    local byProf = {}
+    if not EnsureIndex() then return byProf end
+    for _, e in ipairs(allEntries) do
+        if not e.fromTrainer and not e.confirmed and (not e.learnReq or e.starred) then
+            local list = byProf[e.profId]
+            if not list then list = {}; byProf[e.profId] = list end
+            list[#list + 1] = e
+        end
+    end
+    for _, list in pairs(byProf) do
+        table.sort(list, function(a, b)
+            local ka, kb = SortKey(a), SortKey(b)
+            if ka ~= kb then return ka < kb end
+            return a.name < b.name
+        end)
+    end
+    return byProf
 end
 
 ------------------------------------------------------------------------
@@ -1346,6 +1407,8 @@ local CHECKS = {
         tip = "Show a \"Crafted with\" section on items that a profession can make: the profession and the reagents. Also for professions you do not have." },
     showPrices = { label = "Show prices (Auctionator)",
         tip = "Show what it costs to craft the item, what it costs to buy it, and which is cheaper. The prices come from Auctionator's latest auction house scan and the vendor prices it has seen. Each reagent uses the cheaper of the vendor and AH price. Hold Shift to see the price of each reagent. Needs Auctionator." },
+    collectTrainer = { label = "Collect skill requirements at trainers",
+        tip = "When this is on, the addon reads the skill each recipe requires when you open a profession trainer, and saves it for your whole account. Those recipes then show WoW: Forever's own requirement. Off by default." },
     showMinimap = { label = "Show minimap icon",
         tip = "Show the Reagent Skill Tips button at the minimap. You can always open the settings with /rst config." },
 }
@@ -1376,6 +1439,144 @@ local function NormValue(key, v)
         return math.max(0, math.min(100, n))
     end
     return v and true or false
+end
+
+-- Oversigten under Developer options: hvor man kan lære en opskrift, der
+-- mangler Forevers krav. Trænerne fra LibProfessionDB (SourceData.lua) er
+-- fra WotLK/Cata-databaserne, så de passer ikke altid til Forever. Zone og
+-- position kendes for de trænere, nogen har besøgt med indsamlingen slået til.
+local WOWHEAD_SPELL = "https://www.wowhead.com/forever/spell=%d"
+
+local function KnownNPC(id)
+    local npc = ADB.trainerNPCs[id]
+    if type(npc) ~= "table" then npc = ns and ns.trainerNPCs and ns.trainerNPCs[id] end
+    return type(npc) == "table" and npc or nil
+end
+
+-- Navn og sted ("Ironforge 51.2, 42.8") for en NPC
+local function NpcText(id)
+    local npc = KnownNPC(id)
+    local name = (npc and npc.n) or (ns and ns.sourceNames and ns.sourceNames[id]) or ("NPC " .. tostring(id))
+    local where = ""
+    if npc and npc.z then
+        where = npc.z
+        if npc.x and npc.y then where = string.format("%s %.1f, %.1f", npc.z, npc.x, npc.y) end
+    end
+    return name, where
+end
+
+-- Højst 'max' NPC'er som linjer i tooltippen, og "and N more" for resten
+local function AddNpcLines(tip, ids, total, max)
+    local shown = 0
+    for _, id in ipairs(ids) do
+        if shown >= max then break end
+        local name, where = NpcText(id)
+        tip:AddDoubleLine("  " .. name, where, 1, 1, 1, 0.7, 0.7, 0.7)
+        shown = shown + 1
+    end
+    local rest = (total or #ids) - shown
+    if rest > 0 then tip:AddLine(string.format("  and %d more", rest), 0.6, 0.6, 0.6) end
+end
+
+local function ShowMissingRecipeTip(owner, e)
+    local tip = GameTooltip
+    tip:SetOwner(owner, "ANCHOR_RIGHT")
+    tip:SetText(e.name, 1, 1, 1)
+    local status
+    if not e.learnReq then status = "skill requirement unknown (?)"
+    else status = string.format("borrowed skill requirement, not confirmed for Forever: %d*", e.learnReq) end
+    tip:AddLine(IconString(e.profId, 14) .. " " .. ProfName(e.profId) .. ": " .. status, 1, 0.82, 0)
+    if e.tiers then tip:AddLine("Skill levels now: " .. TierText(e), 0.8, 0.8, 0.8) end
+
+    -- Trænere i professionen, som allerede er besøgt med indsamlingen slået til
+    local visited, isVisited = {}, {}
+    for id, npc in pairs(ADB.trainerNPCs) do
+        if type(npc) == "table" and npc.p == e.profId then
+            visited[#visited + 1] = id
+            isVisited[id] = true
+        end
+    end
+    table.sort(visited, function(a, b) return (NpcText(a)) < (NpcText(b)) end)
+
+    local src = ns and ns.recipeSources and ns.recipeSources[e.id]
+    if src and src.t then
+        local list = {}
+        for _, id in ipairs(src.t) do
+            if not isVisited[id] then list[#list + 1] = id end
+        end
+        local total = (src.tn or #src.t) - (#src.t - #list)
+        tip:AddLine(" ")
+        tip:AddLine("Possible trainers (WotLK/Cata data, may differ in Forever):", 1, 0.82, 0)
+        AddNpcLines(tip, list, total, 8)
+    end
+    if src and src.v then
+        tip:AddLine(" ")
+        tip:AddLine("Sold by:", 1, 0.82, 0)
+        AddNpcLines(tip, src.v, src.vn, 5)
+    end
+    if src and src.q then
+        tip:AddLine(" ")
+        tip:AddLine("Quest:", 1, 0.82, 0)
+        for i, q in ipairs(src.q) do
+            if i > 3 then break end
+            tip:AddLine("  " .. QuestName(q), 1, 1, 1)
+        end
+    end
+    if src and src.c then
+        tip:AddLine(" ")
+        tip:AddLine("Found in:", 1, 0.82, 0)
+        for i, c in ipairs(src.c) do
+            if i > 3 then break end
+            tip:AddLine("  " .. ItemName(c), 1, 1, 1)
+        end
+    end
+    if src and src.d then
+        tip:AddLine(" ")
+        tip:AddLine("Drops from:", 1, 0.82, 0)
+        AddNpcLines(tip, src.d, src.dn, 4)
+    end
+    if not src then
+        tip:AddLine(" ")
+        tip:AddLine("LibProfessionDB has no source for this recipe.", 0.6, 0.6, 0.6)
+    end
+
+    if #visited > 0 then
+        tip:AddLine(" ")
+        tip:AddLine("Not seen at the trainers you have visited:", 1, 0.82, 0)
+        AddNpcLines(tip, visited, #visited, 6)
+    end
+    tip:AddLine(" ")
+    tip:AddLine("Click to copy the Wowhead link (the exact trainers and where they are).", 0.25, 0.75, 0.25, true)
+    tip:Show()
+end
+
+-- Lille vindue med Wowhead-linket markeret, så det kan kopieres (Ctrl+C)
+local function ShowCopyLink(e)
+    if not StaticPopupDialogs or not StaticPopup_Show then return end
+    if not StaticPopupDialogs.REAGENTSKILLTIPS_COPY_LINK then
+        local function Box(self) return (self.GetEditBox and self:GetEditBox()) or self.editBox or self.EditBox end
+        StaticPopupDialogs.REAGENTSKILLTIPS_COPY_LINK = {
+            text = "Press Ctrl+C to copy the Wowhead link for %s:",
+            button1 = OKAY or "OK",
+            hasEditBox = true,
+            editBoxWidth = 320,
+            OnShow = function(self, data)
+                local box = Box(self)
+                if box then
+                    box:SetText(data or self.data or "")
+                    box:HighlightText()
+                    box:SetFocus()
+                end
+            end,
+            EditBoxOnEnterPressed = function(self) self:GetParent():Hide() end,
+            EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+            preferredIndex = 3,
+        }
+    end
+    StaticPopup_Show("REAGENTSKILLTIPS_COPY_LINK", e.name, nil, string.format(WOWHEAD_SPELL, e.id))
 end
 
 local function AddHoverTip(widget, title, text)
@@ -1957,6 +2158,57 @@ local function BuildSettingsContent(holder, opts)
         Done(page, y + 10)
     end
 
+    -- Skjult side "Developer options" (åbnes med "Developer" nederst til
+    -- venstre). Indstillingen gemmes for hele kontoen (ADB).
+    do
+        local page, y = NewPage("developer"), 0
+        local card
+        y = Header(page, y, "Developer options")
+        card = NewCard(page, y)
+        SwitchRow(card, "collectTrainer")
+        local row = AddRow(card, "Saved on this account",
+            "Skill requirements saved at trainers on this account (all characters). Keep \"Unavailable\" ticked in the trainer's filter. They are saved in WTF\\Account\\<account>\\SavedVariables\\ReagentSkillTips.lua. Send that file to the author to have them built into the addon.")
+        local count = Text(row, 12, C.text)
+        count:SetPoint("RIGHT", 0, 0)
+        ctl.trainerCount = count
+        y = EndCard(card, y)
+
+        -- "Missing requirements": en rullebar liste med en linje pr.
+        -- profession, der kan foldes ud til de opskrifter, der mangler
+        y = Header(page, y, "Missing requirements")
+        local total = Text(page, 11, C.muted)
+        total:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, y + 16)
+        ctl.missingTotal = total
+        local box = CreateFrame("Frame", nil, page)
+        box:SetPoint("TOPLEFT", 0, y)
+        box:SetPoint("TOPRIGHT", 0, y)
+        box:SetHeight(140)   -- fylder resten af højden (SetLayout)
+        RoundBox(box, C.card, C.line, 8)
+        local scroll = CreateFrame("ScrollFrame", nil, box)
+        scroll:SetPoint("TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", -10, 4)
+        local child = CreateFrame("Frame", nil, scroll)
+        child:SetSize(pageW - 14, 10)
+        scroll:SetScrollChild(child)
+        local thumb = Fill(box, "OVERLAY", C.border)
+        thumb:SetWidth(3)
+        thumb:Hide()
+        local empty = Text(child, 11, C.muted)
+        empty:SetPoint("TOPLEFT", 6, -6)
+        empty:SetText("All recipes have WoW: Forever's own skill requirement.")
+        empty:Hide()
+        ctl.missBox, ctl.missScroll, ctl.missChild, ctl.missThumb, ctl.missEmpty = box, scroll, child, thumb, empty
+        ctl.missTop = y           -- boksens top i forhold til siden
+        ctl.missRows, ctl.missExpanded = {}, {}
+        scroll:EnableMouseWheel(true)
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local max = math.max(0, child:GetHeight() - self:GetHeight())
+            self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - delta * 36)))
+            ctl:UpdateMissingThumb()
+        end)
+        Done(page, y - 120)
+    end
+
     -- Forhåndsvisning: en rigtig tooltip, der viser et item med de
     -- indstillinger, der står i vinduet lige nu (også de ikke-gemte)
     local preview, previewPanel
@@ -2009,8 +2261,18 @@ local function BuildSettingsContent(holder, opts)
     local foot = CreateFrame("Frame", nil, holder)   -- størrelse og placering: SetLayout
     local footLine = Fill(foot, "ARTWORK", C.line)
     footLine:SetHeight(1); footLine:SetPoint("TOPLEFT"); footLine:SetPoint("TOPRIGHT")
+    -- Lille, diskret indgang til "Developer options" nederst til venstre
+    local dev = LinkButton(foot, "Developer")
+    local devFont, _, devFlags = dev.text:GetFont()
+    if devFont then
+        dev.text:SetFont(devFont, 10, devFlags)
+        dev:SetWidth(dev.text:GetStringWidth() + 10)
+    end
+    dev:SetPoint("LEFT", PAD - 5, 0)
+    dev:SetScript("OnClick", function() ctl:SelectTab("developer") end)
+    AddHoverTip(dev, "Developer options", "Settings for collecting data that helps improve the addon.")
     local dot = Circle(foot, 6, C.acc, "ARTWORK")
-    dot:SetPoint("LEFT", PAD, 0)
+    dot:SetPoint("LEFT", dev, "RIGHT", 8, 0)
     local status = Text(foot, 11, C.acc)
     status:SetPoint("LEFT", dot, "RIGHT", 6, 0)
     local save = FlatButton(foot, "Save", 70, true)
@@ -2032,10 +2294,135 @@ local function BuildSettingsContent(holder, opts)
         foot:SetPoint("TOPLEFT", 1, -(HEAD_H + 1 + h))
         foot:SetSize(inner, FOOT_H)
         holder:SetSize(inner + 2, HEAD_H + 1 + h + FOOT_H + 1)
+        -- Listen under Developer options fylder resten af sidens højde
+        if ctl.missBox then ctl.missBox:SetHeight(math.max(120, h - 2 * PAD + ctl.missTop)) end
     end
     SetLayout(prevW, bodyH)
 
     -- Logik -------------------------------------------------------------------
+
+    -- Listen "Missing requirements" (Developer options) ----------------------
+
+    function ctl:UpdateMissingThumb()
+        local sh, ch = self.missScroll:GetHeight(), self.missChild:GetHeight()
+        if not sh or sh <= 0 or ch <= sh + 1 then self.missThumb:Hide() return end
+        local track = self.missBox:GetHeight() - 8
+        local th = math.max(16, track * sh / ch)
+        local pos = self.missScroll:GetVerticalScroll() / (ch - sh)
+        self.missThumb:ClearAllPoints()
+        self.missThumb:SetHeight(th)
+        self.missThumb:SetPoint("TOPRIGHT", self.missBox, "TOPRIGHT", -4, -4 - pos * (track - th))
+        self.missThumb:Show()
+    end
+
+    -- En række i listen (genbruges): en profession eller en opskrift
+    local function MissRow(i)
+        local r = ctl.missRows[i]
+        if r then return r end
+        r = CreateFrame("Button", nil, ctl.missChild)
+        local hl = r:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        SetColor(hl, 1, 1, 1, 0.06)
+        r.sign = Text(r, 12, C.muted)
+        r.sign:SetPoint("LEFT", 4, 0)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(14, 14)
+        r.icon:SetPoint("LEFT", 16, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.right = Text(r, 11, C.muted)
+        r.right:SetPoint("RIGHT", -4, 0)
+        r.label = Text(r, 11, C.text)
+        r.label:SetJustifyH("LEFT")
+        if r.label.SetWordWrap then r.label:SetWordWrap(false) end
+        r:SetScript("OnClick", function(self)
+            if self.kind == "prof" then
+                ctl.missExpanded[self.profId] = not ctl.missExpanded[self.profId]
+                ctl:RebuildMissing()
+            elseif self.entry then
+                ShowCopyLink(self.entry)
+            end
+        end)
+        r:SetScript("OnEnter", function(self)
+            if self.kind == "recipe" and self.entry then
+                ShowMissingRecipeTip(self, self.entry)
+            elseif self.kind == "prof" then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(ProfName(self.profId), 1, 1, 1)
+                GameTooltip:AddLine(string.format("%d unknown (?), %d borrowed (*)", self.unknown or 0, self.vanilla or 0), 1, 0.82, 0)
+                GameTooltip:AddLine("Click to show or hide the recipes. Hover over a recipe to see where it can be learned.", 0.8, 0.8, 0.8, true)
+                GameTooltip:Show()
+            end
+        end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        ctl.missRows[i] = r
+        return r
+    end
+
+    -- Bygger listen igen ud fra de opskrifter, der mangler Forevers krav
+    function ctl:RebuildMissing()
+        local byProf = MissingByProfession()
+        local profs, total = {}, 0
+        for p, list in pairs(byProf) do
+            profs[#profs + 1] = p
+            total = total + #list
+        end
+        table.sort(profs, function(a, b) return ProfName(a) < ProfName(b) end)
+        self.missingTotal:SetText(total == 1 and "1 recipe" or (total .. " recipes"))
+
+        local i, y = 0, 0
+        local function Place(r, h)
+            r:SetHeight(h)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", 0, -y)
+            r:SetPoint("TOPRIGHT", 0, -y)
+            r:Show()
+            y = y + h
+        end
+        for _, p in ipairs(profs) do
+            local list = byProf[p]
+            i = i + 1
+            local r = MissRow(i)
+            r.kind, r.profId, r.entry = "prof", p, nil
+            r.unknown, r.vanilla = 0, 0
+            for _, e in ipairs(list) do
+                if e.learnReq then r.vanilla = r.vanilla + 1 else r.unknown = r.unknown + 1 end
+            end
+            r.sign:SetText(self.missExpanded[p] and "-" or "+")
+            r.sign:Show()
+            r.icon:SetTexture(PROFESSIONS[p] and PROFESSIONS[p].icon or UNKNOWN_ICON)
+            r.icon:Show()
+            r.label:ClearAllPoints()
+            r.label:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+            r.label:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
+            r.label:SetTextColor(C.text[1], C.text[2], C.text[3])
+            r.label:SetText(ProfName(p))
+            r.right:SetText(#list .. " missing")
+            Place(r, 20)
+            if self.missExpanded[p] then
+                for _, e in ipairs(list) do
+                    i = i + 1
+                    local rr = MissRow(i)
+                    rr.kind, rr.profId, rr.entry = "recipe", p, e
+                    rr.sign:Hide()
+                    rr.icon:Hide()
+                    rr.label:ClearAllPoints()
+                    rr.label:SetPoint("LEFT", 36, 0)
+                    rr.label:SetPoint("RIGHT", rr.right, "LEFT", -6, 0)
+                    rr.label:SetTextColor(C.nav[1], C.nav[2], C.nav[3])
+                    rr.label:SetText(e.name)
+                    rr.right:SetText(e.learnReq and (e.learnReq .. "*") or "?")
+                    Place(rr, 17)
+                end
+            end
+        end
+        for j = i + 1, #self.missRows do self.missRows[j]:Hide() end
+        if total == 0 then self.missEmpty:Show(); y = 24 else self.missEmpty:Hide() end
+
+        self.missChild:SetHeight(math.max(1, y))
+        local max = math.max(0, y - self.missScroll:GetHeight())
+        if self.missScroll:GetVerticalScroll() > max then self.missScroll:SetVerticalScroll(max) end
+        self:UpdateMissingThumb()
+    end
 
     function ctl:IsDirty()
         for _, key in ipairs(SETTING_KEYS) do
@@ -2046,6 +2433,10 @@ local function BuildSettingsContent(holder, opts)
             if (self.pending.hidden[p] and true or false) ~= (S.hiddenProfs[p] and true or false) then
                 return true
             end
+        end
+        -- Developer options (gemmes for kontoen)
+        if (self.pending.values.collectTrainer and true or false) ~= (ADB.collectTrainer and true or false) then
+            return true
         end
         return false
     end
@@ -2148,6 +2539,7 @@ local function BuildSettingsContent(holder, opts)
         for k, page in pairs(self.pages) do
             if k == key then page:Show() else page:Hide() end
         end
+        if key == "developer" then self:RebuildMissing() end
         self:UpdatePreview()
     end
 
@@ -2194,6 +2586,15 @@ local function BuildSettingsContent(holder, opts)
             s.valueText:SetText(v[s.key] .. s.suffix)
         end
 
+        -- Developer options: antal krav, der er gemt hos trænere på kontoen
+        local saved = 0
+        for _, t in pairs(ADB.trainerReq) do
+            if type(t) == "table" then saved = saved + 1 end
+        end
+        self.trainerCount:SetText(tostring(saved))
+
+        if self.pages.developer:IsShown() then self:RebuildMissing() end
+
         if self:IsDirty() then
             status:SetText("Unsaved changes"); dot:Show()
         else
@@ -2209,6 +2610,7 @@ local function BuildSettingsContent(holder, opts)
         for _, key in ipairs(SETTING_KEYS) do
             self.pending.values[key] = NormValue(key, S[key])
         end
+        self.pending.values.collectTrainer = ADB.collectTrainer and true or false
         self:SelectTab(lastTab)
         self:Refresh()
     end
@@ -2218,6 +2620,7 @@ local function BuildSettingsContent(holder, opts)
         for _, key in ipairs(SETTING_KEYS) do
             if key ~= "showMinimap" then S[key] = NormValue(key, self.pending.values[key]) end
         end
+        ADB.collectTrainer = self.pending.values.collectTrainer and true or false
         SetMinimapShown(self.pending.values.showMinimap)
         self:Refresh()
     end
@@ -2234,6 +2637,7 @@ local function BuildSettingsContent(holder, opts)
         for _, key in ipairs(SETTING_KEYS) do
             ctl.pending.values[key] = NormValue(key, DEFAULTS[key])
         end
+        ctl.pending.values.collectTrainer = false
         ctl.pending.hidden = {}
         ctl:Refresh()
     end)
@@ -2321,6 +2725,179 @@ local function OpenOptionsPanel()
 end
 
 ------------------------------------------------------------------------
+-- Krav fra trænere. Forevers klientdata har ikke trænernes skill-krav
+-- (de ligger på serveren), så addonet læser dem i trænervinduet, når man
+-- åbner en profession-træner, og gemmer dem for hele kontoen. De bruges
+-- med det samme, og tools/build-trainer-data.ps1 kan bygge dem ind i
+-- TrainerData.lua, så alle får dem.
+------------------------------------------------------------------------
+
+-- Opslag fra profession-navn (som trænervinduet giver det, på spillerens
+-- sprog, i små bogstaver) til skillLine. Laves én gang pr. scanning.
+local function ProfLookup()
+    local byName = {}
+    local _, names = GetPlayerSkills()
+    for id, n in pairs(names) do
+        if type(n) == "string" then byName[n:lower()] = id end
+    end
+    for id, p in pairs(PROFESSIONS) do
+        local localName = ProfName(id):lower()
+        if not byName[localName] then byName[localName] = id end
+        if not byName[p.name:lower()] then byName[p.name:lower()] = id end
+    end
+    return byName
+end
+
+-- Den opskrift, en træner-service lærer: ud fra linket (opskriften selv
+-- eller det item, den laver) eller ud fra navnet. nil, hvis det ikke er
+-- entydigt.
+local function ServiceSpell(i, name, profId)
+    local link
+    if GetTrainerServiceItemLink then
+        local ok, v = pcall(GetTrainerServiceItemLink, i)
+        if ok then link = v end
+    end
+    if type(link) == "string" then
+        local spell = tonumber(link:match("enchant:(%d+)") or link:match("spell:(%d+)"))
+        if spell and recipeProf[spell] == profId then return spell end
+        local item = tonumber(link:match("item:(%d+)"))
+        local made = item and products and products[item]
+        if made then
+            local found
+            for _, u in ipairs(made) do
+                if u.e.profId == profId then
+                    if found == nil then found = u.e.id
+                    elseif found ~= u.e.id then found = false end
+                end
+            end
+            if found then return found end
+        end
+    end
+    local same = type(name) == "string" and recipeByName[name]
+    if same then
+        local found
+        for _, spell in ipairs(same) do
+            if recipeProf[spell] == profId then
+                if found and found ~= spell then return nil end
+                found = spell
+            end
+        end
+        return found
+    end
+    return nil
+end
+
+-- Træneren, man taler med: NPC-id, navn, zone og position (0-100)
+local function CurrentTrainer()
+    if not UnitGUID then return nil end
+    local guid = UnitGUID("npc")
+    if type(guid) ~= "string" or (issecretvalue and issecretvalue(guid)) then return nil end
+    local kind, _, _, _, _, id = strsplit("-", guid)
+    local npcID = kind == "Creature" and tonumber(id) or nil
+    if not npcID then return nil end
+    local npc = { n = UnitName and UnitName("npc") or nil }
+    if C_Map and C_Map.GetBestMapForUnit then
+        local mapID = C_Map.GetBestMapForUnit("player")
+        if mapID then
+            local info = C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
+            npc.z = info and info.name or nil
+            local pos = C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, "player")
+            if pos and pos.GetXY then
+                local x, y = pos:GetXY()
+                if x and y and x > 0 and y > 0 then
+                    npc.x = math.floor(x * 1000 + 0.5) / 10
+                    npc.y = math.floor(y * 1000 + 0.5) / 10
+                end
+            end
+        end
+    end
+    if not npc.z and GetRealZoneText then npc.z = GetRealZoneText() end
+    return npcID, npc
+end
+
+-- Læser kravene i det åbne trænervindue (de services, filteret viser).
+-- Kun når "Collect skill requirements at trainers" er slået til under
+-- Developer options (slået fra som standard).
+local function ScanTrainer()
+    if not ADB.collectTrainer then return end
+    if not GetNumTrainerServices or not GetTrainerServiceInfo or not GetTrainerServiceSkillReq then return end
+    if IsTradeskillTrainer then
+        local ok, isTrade = pcall(IsTradeskillTrainer)
+        if ok and not isTrade then return end
+    end
+    if not EnsureIndex() then return end
+    local okN, n = pcall(GetNumTrainerServices)
+    if not okN or type(n) ~= "number" then return end
+    local build = GameBuild()
+    local profByName = ProfLookup()
+    local okNpc, npcID, npc = pcall(CurrentTrainer)
+    if not okNpc then npcID, npc = nil, nil end
+    local trainerProf
+    local new, changed = 0, 0
+    for i = 1, n do
+        local ok, name, _, category = pcall(GetTrainerServiceInfo, i)
+        if ok and type(name) == "string" and category ~= "header" then
+            local okReq, skillName, rank = pcall(GetTrainerServiceSkillReq, i)
+            if okReq and type(rank) == "number" and rank > 0 and type(skillName) == "string" then
+                local profId = profByName[skillName:lower()]
+                local spell = profId and ServiceSpell(i, name, profId)
+                if spell then
+                    local old = ADB.trainerReq[spell]
+                    if type(old) ~= "table" then new = new + 1
+                    elseif old.r ~= rank then changed = changed + 1 end
+                    ADB.trainerReq[spell] = { r = rank, p = profId, v = build, n = npcID }
+                    trainerProf = trainerProf or profId
+                end
+            end
+        end
+    end
+    -- Træneren gemmes også (hvem, hvor, hvilken profession), så oversigten
+    -- under Developer options kan vise, hvor man har været
+    if npcID and npc and trainerProf then
+        npc.p, npc.v = trainerProf, build
+        ADB.trainerNPCs[npcID] = npc
+    end
+    if new + changed > 0 then
+        index = nil   -- opskrifterne bygges igen med de nye krav
+        local msg = string.format("saved %d skill requirements from this trainer", new)
+        if changed > 0 then msg = msg .. string.format(" (%d changed)", changed) end
+        Print(msg .. ". /rst trainer shows what is still missing.")
+    end
+end
+
+-- TRAINER_UPDATE kommer tit flere gange lige efter hinanden: scan én gang
+local trainerScanPending = false
+local function RequestTrainerScan()
+    if trainerScanPending then return end
+    trainerScanPending = true
+    local function run()
+        trainerScanPending = false
+        local ok, err = pcall(ScanTrainer)
+        if not ok and S.debug then Print(err) end
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(0.3, run) else run() end
+end
+
+-- Hvor mange krav der er samlet, og hvor mange opskrifter der stadig
+-- mangler Forevers eget krav (ukendt eller lånt fra Vanilla), pr. profession
+local function TrainerCounts()
+    local collected, builtIn = 0, 0
+    for _, t in pairs(ADB.trainerReq) do
+        if type(t) == "table" then collected = collected + 1 end
+    end
+    for _ in pairs(ns and ns.trainerReq or {}) do builtIn = builtIn + 1 end
+    local byProf = {}
+    for p, list in pairs(MissingByProfession()) do
+        local c = { unknown = 0, vanilla = 0 }
+        for _, e in ipairs(list) do
+            if e.learnReq then c.vanilla = c.vanilla + 1 else c.unknown = c.unknown + 1 end
+        end
+        byProf[p] = c
+    end
+    return collected, builtIn, byProf
+end
+
+------------------------------------------------------------------------
 -- Slash-kommandoer
 ------------------------------------------------------------------------
 
@@ -2350,6 +2927,9 @@ local function Status()
     local vendorItems = 0
     for _ in pairs(ns and ns.vendorPrices or {}) do vendorItems = vendorItems + 1 end
     Print("vendor price data: " .. tostring(ns and ns.vendorSource or "NOT loaded"))
+    local collected, builtIn = TrainerCounts()
+    Print(string.format("trainer requirements: %d saved on this account, %d built in (%s)",
+        collected, builtIn, tostring(ns and ns.trainerSource or "TrainerData.lua NOT loaded")))
     if AuctionatorAPI() then
         Print("Auctionator: found, prices " .. (S.showPrices and "shown" or "hidden"))
     else
@@ -2408,6 +2988,7 @@ local function Help()
     print("  /rst events  - toggle event quests (Darkmoon Faire) in tooltips")
     print("  /rst crafted  - toggle \"Crafted with\" on items a profession can make")
     print("  /rst prices  - toggle craft and buy prices (needs Auctionator)")
+    print("  /rst trainer  - skill requirements saved at trainers, and what is still missing")
     print("  /rst counts  - toggle reagent counts (x2)")
     print("  /rst grey  - toggle: hide grey recipes")
     print("  /rst compact  - toggle: only icons until you hold Shift")
@@ -2467,6 +3048,26 @@ SlashHandler = function(msg)
         S.showPrices = not S.showPrices
         Print("prices " .. (S.showPrices and "shown" or "hidden")
             .. (AuctionatorAPI() and "" or " (Auctionator is not installed, so no prices are shown)"))
+    elseif cmd == "trainer" or cmd == "trainers" then
+        local collected, builtIn, byProf = TrainerCounts()
+        Print(string.format("skill requirements from trainers: %d saved on this account, %d built in.", collected, builtIn))
+        if ADB.collectTrainer then
+            print("  Collecting is on: open a profession trainer to save its requirements (keep \"Unavailable\" ticked in the trainer's filter).")
+        else
+            print("  Collecting is off. Turn it on under Developer options in the settings window (\"Developer\" at the bottom left).")
+        end
+        local list = {}
+        for p in pairs(byProf) do list[#list + 1] = p end
+        table.sort(list, function(a, b) return ProfName(a) < ProfName(b) end)
+        if #list == 0 then
+            print("  All recipes have WoW: Forever's own requirement.")
+        else
+            print("  Recipes still without WoW: Forever's own requirement:")
+            for _, p in ipairs(list) do
+                local c = byProf[p]
+                print(string.format("    %s: %d unknown (?), %d borrowed (*)", ProfName(p), c.unknown, c.vanilla))
+            end
+        end
     elseif cmd == "counts" then
         S.showCounts = not S.showCounts
         Print("counts " .. (S.showCounts and "on" or "off"))
@@ -2611,6 +3212,8 @@ frame:RegisterEvent("MODIFIER_STATE_CHANGED")
 for ev in pairs(TRADE_EVENTS) do pcall(frame.RegisterEvent, frame, ev) end
 pcall(frame.RegisterEvent, frame, "NEW_RECIPE_LEARNED")
 pcall(frame.RegisterEvent, frame, "GET_ITEM_INFO_RECEIVED")
+pcall(frame.RegisterEvent, frame, "TRAINER_SHOW")
+pcall(frame.RegisterEvent, frame, "TRAINER_UPDATE")
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         -- Indstillinger gemmes pr. karakter. En karakter uden gemte
@@ -2631,6 +3234,20 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         if type(db.scannedProfs) ~= "table" then db.scannedProfs = {} end   -- [skillLine] = true
         ReagentSkillTipsCharDB = db
         S = db
+        -- For hele kontoen: skill-krav samlet op hos trænere
+        local adb = ReagentSkillTipsDB
+        if type(adb) ~= "table" then adb = {} end
+        if type(adb.trainerReq) ~= "table" then adb.trainerReq = {} end
+        if type(adb.trainerNPCs) ~= "table" then adb.trainerNPCs = {} end
+        -- Udviklingsversioner af 1.10.0 gemte krav fra Ackis Recipe List
+        -- (recipeDB). Den funktion er fjernet, så dataene slettes her.
+        adb.recipeDB, adb.recipeDBInfo = nil, nil
+        adb.collectTrainer = adb.collectTrainer == true   -- slået fra som standard
+        ReagentSkillTipsDB = adb
+        ADB = adb
+        index = nil   -- bygges (igen) med kontoens krav
+    elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
+        RequestTrainerScan()
     elseif event == "PLAYER_LOGIN" then
         Safe("minimap button", CreateMinimapButton)
         Safe("options panel", RegisterOptionsPanel)

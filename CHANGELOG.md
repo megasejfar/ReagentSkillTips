@@ -4,6 +4,17 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.10.0 – 2026-12-14
+- New "Developer options", opened with the small "Developer" text at the bottom left of the settings window. It has one setting, "Collect skill requirements at trainers", which is off by default.
+- When it is on and you open a profession trainer, Reagent Skill Tips reads the skill each recipe requires there and saves it for your whole account. Those recipes then show WoW: Forever's own requirement instead of `?` or a borrowed level (`*`). WoW: Forever's client data does not have these requirements (they are on the server). Keep "Unavailable" ticked in the trainer's filter to include recipes you cannot learn yet.
+- Requirements collected by players can be built into the addon in later versions, so everyone gets them.
+- Developer options also has an overview, "Missing requirements": each profession with how many recipes still lack WoW: Forever's own requirement. Click a profession to show its recipes. Hover over a recipe to see where it can be learned: possible trainers, vendors and drops (from LibProfessionDB, which uses WotLK/Cata data), and the trainers you have already visited for that profession, with zone and position. Click a recipe to copy its Wowhead link, which lists the exact trainers in WoW: Forever.
+- When collecting is on, the addon also saves each trainer's name, zone and position.
+- Recipes that WoW: Forever has re-released under new IDs (the Obsidian, Icebane and Sylvan recipes, Faction Banner and Greater Mystic Wand) borrow the requirement of the older recipe with the same name and skill levels, so they show for example `300*` instead of `?`. `*` now means that the requirement is borrowed (from Vanilla or from such an older recipe) and not confirmed for WoW: Forever.
+- New command `/rst trainer`: how many requirements are saved, and how many recipes in each profession still have an unknown or Vanilla requirement. `/rst status` shows the counts too.
+- The recipe and class data are updated to WoW: Forever 1.60.1.71346 and LibProfessionDB v1.10.2: the new Leatherworking recipe Centaur Hoofwarmers, a known requirement for Orcish War Leggings (205), and changed reagents for Skywall Souffle and Pincer Bites (Mild Spices instead of Simple Flour) and SAF-T Tabs and SAF-T Copper Bomb (Linen Cloth instead of Linen Cloak).
+- Restart WoW completely after installing, because there is a new file.
+
 ## 1.9.0 – 2026-12-01
 - "Crafted with": items that a profession can make get a section with the profession, your skill in it and the reagents, also for professions you do not have. Recipes that make more than one item say how many, for example "Makes 200 per craft".
 - Prices with Auctionator (optional): what it costs to craft the item, what it costs to buy it, and which is cheaper ("Crafting saves" or "Buying saves"). The prices come from Auctionator's latest auction house scan and the vendor prices it has seen. Each reagent uses the cheaper of the vendor and the AH price. Hold Shift to see the price of each reagent, where it comes from and how old the prices are.

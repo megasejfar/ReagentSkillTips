@@ -20,7 +20,7 @@ The four numbers are the skill levels where the recipe turns **orange, yellow, g
 
 ## Features
 
-- **No dependencies.** The data for every recipe in the game is built in, not only the ones your character knows.
+- **No dependencies.** The data for every recipe in the game is built in, not only the ones your character knows. Auctionator (prices) is used when it is installed.
 - **Profession icons** for every profession that uses the item – also the ones you have filtered out.
 - **Known recipes are marked** with a green check, unknown ones with a red cross. Open each profession window once so the addon can see your recipes.
 - **Class spell reagents**, for example Light Feather for Slow Fall (Mage) and Levitate (Priest), Shiny Fish Scales for Water Breathing, Soul Shards and Rogue poisons. Each class is shown in its class colour with the level the spell is learned at. Spells your own class is not high enough level for are red.
@@ -52,7 +52,7 @@ Click the minimap button, or open **Esc → Options → AddOns → Reagent Skill
 - **Crafting**: show how items are crafted, and show prices (needs Auctionator).
 - **Appearance**: background transparency (0–100%) of tooltips that show Reagent Skill Tips info (0% is a fully solid background; text, icons and the border stay fully visible), and the minimap icon.
 
-Changes are saved when you click **Save**. **Reset to defaults** sets everything back to the default values. Settings are saved per character.
+Changes are saved when you click **Save**. **Reset to defaults** sets everything back to the default values. Settings are saved per character. **Developer options** (the small "Developer" text at the bottom left) has the setting to collect skill requirements at trainers, which is saved for your whole account.
 
 ## Commands
 
@@ -68,6 +68,7 @@ Changes are saved when you click **Save**. **Reset to defaults** sets everything
 | `/rst events` | Turn the event quests (Darkmoon Faire) on or off |
 | `/rst crafted` | Turn "Crafted with" on or off |
 | `/rst prices` | Turn the craft and buy prices on or off (needs Auctionator) |
+| `/rst trainer` | Show the skill requirements saved at trainers, and what is still missing |
 | `/rst status` | Check the recipe data, your skills and known recipes |
 | `/rst debug` | Show error messages in chat |
 
@@ -75,8 +76,14 @@ Changes are saved when you click **Save**. **Reset to defaults** sets everything
 
 The yellow and grey levels come from WoW: Forever's own client data, and the green level is halfway between them (in Forever it always is). The orange level (the skill requirement) comes from LibProfessionDB. If the requirement is above the Forever yellow level, the recipe is never orange and the orange level shows `?` (the recipe is still red until you can learn it). A requirement borrowed from Vanilla that is above the yellow level is ignored. For the few recipes without Forever client data, the LibProfessionDB levels are corrected with the same rule.
 
-- `*` after the first number: the skill requirement is borrowed from Vanilla and not yet confirmed for Forever.
+- `*` after the first number: the skill requirement is borrowed (from Vanilla, or from an older recipe with the same name and skill levels that WoW: Forever has re-released under a new ID) and not yet confirmed for Forever.
 - `?`: that level is not known for Forever yet.
+
+The skill a trainer requires for a recipe is not in WoW: Forever's client data (it is on the server). The addon can read the requirements in the trainer window and save them for your account, so those recipes get WoW: Forever's own requirement instead of `?` or `*`. This is off by default: turn on **Collect skill requirements at trainers** under **Developer options** (the small "Developer" text at the bottom left of the settings window). Keep "Unavailable" ticked in the trainer's filter to include recipes you cannot learn yet. `/rst trainer` shows how many are saved and what is still missing.
+
+Developer options also lists the recipes that still lack WoW: Forever's own requirement, per profession. Click a profession to show its recipes, and hover over a recipe to see where it can be learned: possible trainers, vendors and drops from LibProfessionDB (WotLK/Cata data, so not all of them exist in WoW: Forever), and the trainers you have already visited for that profession, with zone and position. Click a recipe to copy its Wowhead link, which lists the exact trainers.
+
+**Help fill in the gaps:** the requirements are saved in `World of Warcraft\_forever_\WTF\Account\<account>\SavedVariables\ReagentSkillTips.lua`. Attach that file to an [issue](../../issues), and the requirements will be built into the next version for everyone. The file contains only the trainer requirements and trainer locations, not your settings or characters.
 
 Levels that have been checked in the game are kept in the `CONFIRMED` table at the top of `ReagentSkillTips.lua`.
 
@@ -99,6 +106,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-class-data.ps1 -
 Use `-Wago <folder>` for another location. The script takes the spells of the class skill lines (and Rogue poisons), links them to their reagents and levels, and checks a few known cases (Light Feather for Slow Fall and Levitate, Fish Oil for Water Walking) before it writes `ClassData.lua`.
 
 The vendor prices in `VendorData.lua` are generated by `tools\build-vendor-data.ps1` from `ItemSparse.csv` (wago.tools, same folder): the normal price per item (`BuyPrice / VendorStackCount`) for the reagents in the script's list of items that vendors sell without a limit. The client data does not say which items vendors sell, so that list is kept by hand. Run the script with `-AuctionatorCache <path to Auctionator.lua in WTF\Account\<account>\SavedVariables>` to see reagents that Auctionator has seen at a vendor but that are not on the list yet.
+
+The sources in `SourceData.lua` (where to learn the recipes without a WoW: Forever requirement) are generated by `tools\build-source-data.ps1` from LibProfessionDB's `Sources.lua`, `VendorSources.lua` and `SourceNames.lua`. Run it after `tools\build-data.ps1`.
+
+The trainer requirements in `TrainerData.lua` are generated by `tools\build-trainer-data.ps1` from the requirements and trainer locations the addon collected in the game (`ReagentSkillTipsDB.trainerReq` and `trainerNPCs` in the account's SavedVariables). Without arguments it reads every account in the WoW folder. Use `-SavedVariables "<file>;<file>"` for files sent by other players. Requirements already in `TrainerData.lua` are kept, and changes are listed.
 
 The event quest list in `EventData.lua` is written by hand. The Darkmoon Faire entries come from the Wowhead Classic quest pages. To add an event, add it to `ns.events` and its items to `ns.eventReagents` (the format is described at the top of the file).
 
