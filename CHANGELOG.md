@@ -4,6 +4,11 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.10.1 – 2026-12-17
+- The recipe data is updated to WoW: Forever 1.60.1.71427. The reagents now come straight from WoW: Forever's own client data, so they match the game even before LibProfessionDB is updated.
+- WoW: Forever changed the reagents of 191 recipes in this build, and they are now correct. Most of them are WoW: Forever's own new Tailoring, Leatherworking, Blacksmithing, Enchanting and Engineering recipes, which now need fewer dyes, Sulfuric Acid, Pristine Leather and similar materials. Runecloth Bag no longer needs Cerulean Dye and Magenta Dye.
+- Skill requirements collected at WoW: Forever's trainers are now built in, for 83 recipes. Novice Arcanist's Sash and Novice Ardent's Sash require 35, not 50, and Faction Banner's requirement of 20 is confirmed (no longer marked with `*`).
+
 ## 1.10.0 – 2026-12-14
 - New "Developer options", opened with the small "Developer" text at the bottom left of the settings window. It has one setting, "Collect skill requirements at trainers", which is off by default.
 - When it is on and you open a profession trainer, Reagent Skill Tips reads the skill each recipe requires there and saves it for your whole account. Those recipes then show WoW: Forever's own requirement instead of `?` or a borrowed level (`*`). WoW: Forever's client data does not have these requirements (they are on the server). Keep "Unavailable" ticked in the trainer's filter to include recipes you cannot learn yet.

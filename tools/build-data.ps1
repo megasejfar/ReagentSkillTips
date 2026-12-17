@@ -17,6 +17,12 @@
     Det item, en opskrift laver, og hvor mange den laver, tages fra Forevers
     SpellEffect.csv (effekt 24 = create item) i samme mappe. LibProfessionDB's
     craftedItemId skal passe med den.
+
+    Reagenserne tages fra Forevers SpellReagents.csv i samme mappe (spillets
+    build), så de passer, selv om LibProfessionDB er fra et ældre build.
+    LibProfessionDB's reagenser var identiske med SpellReagents for alle 2.480
+    opskrifter i build 1.60.1.71346. Mangler en opskrift i SpellReagents,
+    bruges LibProfessionDB's.
 #>
 param(
     # Mappen med LibProfessionDB (mappen hedder ProfessionDB)
@@ -251,6 +257,28 @@ foreach ($check in @(@(171, 3452, 3827, 1, "Mana Potion"), @(129, 7929, 6451, 1,
 }
 $source = "$source; crafted items from client build $ClientBuild"
 
+# --- Reagenserne (SpellReagents) ----------------------------------------------
+
+$srPath = Join-Path $Wago "SpellReagents.csv"
+if (-not (Test-Path -LiteralPath $srPath)) {
+    throw "Mangler $srPath. Hent SpellReagents som CSV fra wago.tools for build $ClientBuild."
+}
+$clientReagents = @{}   # spell -> SortedDictionary[item, antal]
+foreach ($row in (Import-Csv -LiteralPath $srPath -Encoding UTF8)) {
+    $list = New-Object 'System.Collections.Generic.SortedDictionary[int,int]'
+    for ($i = 0; $i -lt 8; $i++) {
+        $item = [int]$row."Reagent_$i"; $count = [int]$row."ReagentCount_$i"
+        if ($item -gt 0 -and $count -gt 0) { $list[$item] = $count }
+    }
+    if ($list.Count -gt 0) { $clientReagents[[int]$row.SpellID] = $list }
+}
+foreach ($check in @(@(7929, "4306=2", "Heavy Silk Bandage"), @(3452, "3356=1,3372=1,3820=1", "Mana Potion"))) {
+    $got = $clientReagents[[int]$check[0]]
+    $txt = if ($got) { ($got.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "," } else { "" }
+    if ($txt -ne $check[1]) { throw "Krydstjek fejlede: $($check[2]) skal have reagenserne $($check[1]) i $srPath, men har '$txt'." }
+}
+$source = "$source; reagents from client build $ClientBuild"
+
 # --- Krav lånt fra en "tvilling" -----------------------------------------------
 # Forever har genudgivet nogle opskrifter under nye id'er (fx Obsidian, Icebane
 # og Sylvan), og de nye versioner har intet krav i data. Har en anden opskrift i
@@ -302,7 +330,7 @@ W "--       build $ClientBuild); green is halfway. Used instead of d when presen
 W "--   q = required skill (missing when unknown)"
 W "--   b = true when q is borrowed (from Vanilla, or from a recipe with the same"
 W "--       name and skill levels) and not confirmed for Forever"
-W "--   r = { [itemID] = count } reagents"
+W "--   r = { [itemID] = count } reagents (from WoW: Forever's SpellReagents, build $ClientBuild)"
 W "--   p = itemID of the item the recipe makes (from WoW: Forever's SpellEffect)"
 W "--   m = how many items one craft makes (missing when 1)"
 W "--   a = true when that number varies (m is the average)"
@@ -317,7 +345,7 @@ W "local R = {}"
 W "ns.recipes = R"
 
 $total = 0; $totalBorrowed = 0; $noName = 0; $withClient = 0
-$withProduct = 0; $makesMore = 0
+$withProduct = 0; $makesMore = 0; $reagentsFromLib = 0; $reagentsChanged = 0
 $summary = @()
 foreach ($p in $all) {
     $recipes = $p.Core.Recipes; $borrowed = $p.Core.Borrowed
@@ -334,7 +362,17 @@ foreach ($p in $all) {
             $parts.Add("q=$($r.Q)")
             if ($borrowed.Contains($kv.Key)) { $parts.Add('b=true'); $totalBorrowed++ }
         }
-        $reagents = @(); foreach ($x in $r.R.GetEnumerator()) { $reagents += "[$($x.Key)]=$($x.Value)" }
+        # Forevers egne reagenser for spillets build; ellers LibProfessionDB's
+        $libText = ($r.R.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ","
+        $use = $clientReagents[$kv.Key]
+        if ($use) {
+            $useText = ($use.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ","
+            if ($useText -ne $libText) { $reagentsChanged++ }
+        } else {
+            $use = $r.R
+            if ($r.R.Count -gt 0) { $reagentsFromLib++ }
+        }
+        $reagents = @(); foreach ($x in $use.GetEnumerator()) { $reagents += "[$($x.Key)]=$($x.Value)" }
         $parts.Add('r={' + ($reagents -join ',') + '}')
         $prod = Get-Product $kv.Key $r
         if ($prod) {
@@ -356,5 +394,6 @@ $summary
 "Forever client levels (yellow/grey): $withClient recipes, $($total - $withClient) without"
 "Crafted items: $withProduct recipes make an item, $makesMore of them more than one"
 "Requirements borrowed from a recipe with the same name and skill levels: $twinCount"
+"Reagents: from Forever's SpellReagents, $reagentsChanged differ from LibProfessionDB, $reagentsFromLib only in LibProfessionDB"
 "Source: $source"
 "Wrote $Out ($([math]::Round((Get-Item -LiteralPath $Out).Length / 1KB)) KB)"

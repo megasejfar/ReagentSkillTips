@@ -8,10 +8,105 @@
 -- client data does not have these (they are on the server).
 
 local _, ns = ...
-ns.trainerSource = "Collected at WoW: Forever trainers; 0 recipes"
+ns.trainerSource = "Collected at WoW: Forever trainers, builds 1.60.1.71346, 1.60.1.71427; 83 recipes"
 ns.trainerReq = {
+    -- Alchemy
+    [1249630] = 40, -- Cerulean Dye
+    [2334] = 50, -- Elixir of Minor Fortitude
+    [2329] = 15, -- Elixir of Minor Strength
+    [1230564] = 20, -- Mana Well
+    [2331] = 25, -- Minor Mana Potion
+    [2332] = 40, -- Minor Rejuvenation Potion
+    [3170] = 15, -- Minor Troll's Blood Elixir
+    [1249633] = 40, -- Sulfuric Acid
+    -- Blacksmithing
+    [3326] = 50, -- Coarse Grinding Stone
+    [2665] = 40, -- Coarse Sharpening Stone
+    [3116] = 40, -- Coarse Weightstone
+    [2738] = 20, -- Copper Axe
+    [3293] = 30, -- Copper Battle Axe
+    [2661] = 30, -- Copper Chain Belt
+    [3319] = 20, -- Copper Chain Boots
+    [2662] = 15, -- Copper Chain Pants
+    [9983] = 25, -- Copper Claymore
+    [8880] = 25, -- Copper Dagger
+    [2737] = 15, -- Copper Mace
+    [2739] = 25, -- Copper Shortsword
+    [1252229] = 35, -- Gemmed Copper Boots
+    [1252231] = 35, -- Glowing Copper Boots
+    [7408] = 40, -- Heavy Copper Maul
+    [3320] = 25, -- Rough Grinding Stone
+    [2666] = 45, -- Runed Copper Belt
+    [3323] = 35, -- Runed Copper Gauntlets
+    [3324] = 35, -- Runed Copper Pants
+    [1230171] = 20, -- Sharpening Wheel
+    [1252230] = 35, -- Strange Copper Boots
+    [3294] = 45, -- Thick War Axe
+    -- First Aid
+    [7928] = 150, -- Silk Bandage
+    -- Leatherworking
+    [1255146] = 35, -- Black Whelp Slippers
+    [1229432] = 20, -- Camp Tent
+    [3816] = 30, -- Cured Light Hide
+    [1255145] = 35, -- Dark Leather Boots
+    [2161] = 50, -- Embossed Leather Boots
+    [2162] = 40, -- Embossed Leather Cloak
+    [3756] = 40, -- Embossed Leather Gloves
+    [3759] = 50, -- Embossed Leather Pants
+    [2160] = 35, -- Embossed Leather Vest
+    [3753] = 25, -- Handstitched Leather Belt
+    [2153] = 15, -- Handstitched Leather Pants
+    [9065] = 45, -- Light Leather Bracers
+    [9060] = 25, -- Light Leather Quiver
+    [1255143] = 35, -- Moonglow Boots
+    [1255144] = 35, -- Murloc Scale Shoes
+    [9062] = 25, -- Small Leather Ammo Pouch
+    -- Mining
+    [1230161] = 20, -- Lodestone
+    [1249637] = 275, -- Smelt Azerothium
+    [2659] = 65, -- Smelt Bronze
+    [3308] = 155, -- Smelt Gold
+    [1306126] = 300, -- Smelt Heavy Thorium
+    [3307] = 125, -- Smelt Iron
+    [10097] = 175, -- Smelt Mithril
+    [2658] = 75, -- Smelt Silver
+    [3569] = 165, -- Smelt Steel
+    [16153] = 250, -- Smelt Thorium
+    [3304] = 65, -- Smelt Tin
+    [10098] = 230, -- Smelt Truesilver
+    -- Tailoring
+    [2395] = 40, -- Barbaric Linen Vest
+    [2394] = 25, -- Blue Linen Shirt
+    [2964] = 55, -- Bolt of Woolen Cloth
+    [3914] = 25, -- Brown Linen Pants
+    [7623] = 25, -- Brown Linen Robe
+    [2385] = 10, -- Brown Linen Vest
+    [1229504] = 20, -- Faction Banner
+    [3841] = 35, -- Green Linen Bracers
+    [2396] = 40, -- Green Linen Shirt
+    [3842] = 45, -- Handstitched Linen Britches
+    [3840] = 25, -- Heavy Linen Gloves
+    [3755] = 5, -- Linen Bag
+    [8776] = 15, -- Linen Belt
+    [2386] = 40, -- Linen Boots
+    [1257368] = 35, -- Novice Arcanist's Sash
+    [1257369] = 35, -- Novice Ardent's Sash
+    [2392] = 25, -- Red Linen Shirt
+    [2397] = 35, -- Reinforced Linen Cape
+    [8465] = 25, -- Simple Dress
+    [12046] = 50, -- Simple Kilt
+    [12045] = 20, -- Simple Linen Boots
+    [7624] = 25, -- White Linen Robe
+    [2393] = 1, -- White Linen Shirt
+    [2402] = 55, -- Woolen Cape
 }
 
 -- Trainers that players have visited: name, zone, position (0-100) and profession
 ns.trainerNPCs = {
+    [11047] = { n = "Kray", z = "Thunder Bluff", x = 47.0, y = 34.4, p = 171 },
+    [4605] = { n = "Basil Frye", z = "Undercity", x = 60.1, y = 28.8, p = 164 },
+    [4591] = { n = "Mary Edras", z = "Undercity", x = 73.6, y = 55.5, p = 129 },
+    [223] = { n = "Dan Golthas", z = "Undercity", x = 70.7, y = 59.0, p = 165 },
+    [4598] = { n = "Brom Killian", z = "Undercity", x = 55.8, y = 36.9, p = 186 },
+    [3523] = { n = "Bowen Brisboise", z = "Tirisfal Glades", x = 52.6, y = 55.6, p = 197 },
 }
