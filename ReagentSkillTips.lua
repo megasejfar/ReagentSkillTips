@@ -2,6 +2,12 @@
     Reagent Skill Tips  (WoW: Forever)
     Author: Fenthras
 
+    Copyright (c) 2026 Fenthras. This program is free software: you can
+    redistribute it and/or modify it under the terms of the GNU General
+    Public License version 3 as published by the Free Software Foundation.
+    It is distributed WITHOUT ANY WARRANTY; see the LICENSE file for details.
+    Versions up to and including 1.10.1 were released under the MIT License.
+
     Viser i item-tooltippen for et reagens:
       * hvilke professions det bruges i (med ikoner)
       * hvilke opskrifter det bruges i
@@ -506,14 +512,154 @@ local function DifficultyColor(e, skill)
     return COLOR.grey
 end
 
+-- De fire skill-tal som almindelig tekst (chatten, /rst item og
+-- tooltippen i oversigten under Developer options)
 local function TierText(e)
     local t = e.tiers
     if not t then return "|cff808080?|r" end
     local o = e.orange and tostring(e.orange) or "?"
-    if e.starred then o = o .. "*" end
     local y = e.yellow and tostring(e.yellow) or "?"
+    if e.starred then o = o .. "*" end
     return string.format("|cff%s%s|r  |cff%s%s|r  |cff%s%d|r  |cff%s%d|r",
         COLOR.orange, o, COLOR.yellow, y, COLOR.green, t[3], COLOR.grey, t[4])
+end
+
+-- Skill-tallene i kolonner i rigtige tooltips (fra 1.10.2). Tooltippens
+-- skrift har ikke lige brede cifre, og én tekst kan ikke højrestilles i
+-- flere kolonner. Derfor står hvert tal i sit eget tekstfelt (FontString)
+-- på tooltippen, højrestillet mod en fast kolonnekant regnet fra linjens
+-- højre kant, og "*" står i sit eget felt lige efter det orange tal.
+-- Linjens højre tekst er kun en usynlig pladsholder
+-- (Interface\Common\spacer), så tooltippen bliver bred nok. Felterne
+-- genbruges og skjules, når tooltippen ryddes (OnTooltipCleared).
+local SPACER_TEX = "Interface\\Common\\spacer"
+local tierPools = {}   -- [tooltip] = { used = antal, rows = { {5 felter}, ... }, metrics = {} }
+
+local function HideTierRow(row)
+    for _, fs in ipairs(row) do
+        fs:Hide()
+        fs:ClearAllPoints()
+    end
+end
+
+local function HideTierCells(tooltip)
+    local pool = tierPools[tooltip]
+    if not pool then return end
+    for _, row in ipairs(pool.rows) do HideTierRow(row) end
+    pool.used = 0
+end
+
+local function TierPool(tooltip)
+    local pool = tierPools[tooltip]
+    if pool then return pool end
+    pool = { used = 0, rows = {}, metrics = {} }
+    tierPools[tooltip] = pool
+    if tooltip.HookScript then
+        pcall(tooltip.HookScript, tooltip, "OnTooltipCleared", HideTierCells)
+    end
+    return pool
+end
+
+-- Samme skrift og skygge som linjens højre tekst
+local function MatchFont(fs, ref)
+    local font, size, flags = ref:GetFont()
+    if font and size then fs:SetFont(font, size, flags or "") end
+    if ref.GetShadowOffset then
+        local sx, sy = ref:GetShadowOffset()
+        if sx then fs:SetShadowOffset(sx, sy) end
+        local r, g, b, a = ref:GetShadowColor()
+        if r then fs:SetShadowColor(r, g, b, a) end
+    end
+end
+
+-- Kolonnebredde (tre af de bredeste cifre), stjernens bredde, mellemrum og
+-- hvor bred pladsholder-teksturen tegnes pr. enhed. Måles én gang pr. skrift.
+local function TierMetrics(pool, fs)
+    local font, size, flags = fs:GetFont()
+    local key = tostring(font) .. ":" .. tostring(size) .. ":" .. tostring(flags)
+    local m = pool.metrics[key]
+    if m then return m end
+    local widest = 0
+    for d = 0, 9 do
+        fs:SetText(tostring(d))
+        widest = math.max(widest, fs:GetStringWidth() or 0)
+    end
+    if widest <= 0 then return nil end
+    fs:SetText("*")
+    local star = fs:GetStringWidth() or 0
+    if star <= 0 then star = widest * 0.6 end
+    fs:SetText("|T" .. SPACER_TEX .. ":1:100|t")
+    local k = (fs:GetStringWidth() or 0) / 100
+    if k < 0.2 or k > 5 then k = 1 end
+    m = { col = widest * 3, star = star, gap = widest, k = k }
+    pool.metrics[key] = m
+    return m
+end
+
+local function PlaceTierCells(tooltip, right, e, row)
+    for _, fs in ipairs(row) do MatchFont(fs, right) end
+    local m = TierMetrics(TierPool(tooltip), row[1])
+    if not m then return false end
+    local t = e.tiers
+    local cells = {
+        { e.orange and tostring(e.orange) or "?", COLOR.orange },
+        { e.yellow and tostring(e.yellow) or "?", COLOR.yellow },
+        { tostring(t[3]), COLOR.green },
+        { tostring(t[4]), COLOR.grey },
+    }
+    -- Højre kant for hver kolonne, regnet fra linjens højre kant; der er
+    -- altid plads til "*" efter det orange tal
+    local step = m.col + m.gap
+    local x = { -(3 * step + m.star), -2 * step, -step, 0 }
+    for i = 1, 4 do
+        local fs = row[i]
+        fs:ClearAllPoints()
+        fs:SetPoint("RIGHT", right, "RIGHT", x[i], 0)
+        fs:SetText("|cff" .. cells[i][2] .. cells[i][1] .. "|r")
+        fs:Show()
+    end
+    local star = row[5]
+    star:ClearAllPoints()
+    if e.starred then
+        star:SetPoint("LEFT", right, "RIGHT", x[1], 0)
+        star:SetText("|cff" .. COLOR.orange .. "*|r")
+        star:Show()
+    else
+        star:Hide()
+    end
+    local total = 4 * m.col + 3 * m.gap + m.star
+    right:SetText(string.format("|T%s:1:%d|t", SPACER_TEX, math.ceil(total / m.k) + 1))
+    return true
+end
+
+-- Tilføjer en opskriftslinje med skill-tallene. Kolonner kun i rigtige
+-- tooltips; ellers (chatten) almindelig tekst.
+local function AddTierLine(tooltip, left, e)
+    tooltip:AddDoubleLine(left, TierText(e))
+    if not e.tiers or not tooltip.CreateFontString or not tooltip.NumLines then return end
+    local name = tooltip.GetName and tooltip:GetName()
+    if not name then return end
+    local right = _G[name .. "TextRight" .. tooltip:NumLines()]
+    if not right or not right.GetFont then return end
+    local pool = TierPool(tooltip)
+    local idx = pool.used + 1
+    local row = pool.rows[idx]
+    if not row then
+        row = {}
+        for i = 1, 5 do row[i] = tooltip:CreateFontString(nil, "ARTWORK", "GameTooltipText") end
+        for i = 1, 4 do row[i]:SetJustifyH("RIGHT") end
+        row[5]:SetJustifyH("LEFT")
+        pool.rows[idx] = row
+    end
+    local ok, placed = pcall(PlaceTierCells, tooltip, right, e, row)
+    if ok and placed then
+        pool.used = idx
+    else
+        -- Noget gik galt: tilbage til almindelig tekst på linjen
+        HideTierRow(row)
+        right:SetText(TierText(e))
+        if not ok and S and S.debug then Print(placed) end
+    end
 end
 
 ------------------------------------------------------------------------
@@ -1070,7 +1216,8 @@ local function AddReagentInfo(tooltip, itemID, forceExpanded)
                 left = left .. " |cffbbbbbbx" .. ref.n .. "|r"
             end
             if showNumbers then
-                tooltip:AddDoubleLine(left, TierText(e))
+                -- Kolonner i rigtige tooltips; almindelig tekst i chatten (/rst item)
+                AddTierLine(tooltip, left, e)
             else
                 tooltip:AddLine(left)
             end
@@ -1285,13 +1432,61 @@ end
 ------------------------------------------------------------------------
 
 local minimapButton
+local minimapPlaced   -- { x, y }: hvor addonet selv satte knappen sidst
 
+-- Placeringen er en vinkel (grader) og gemmes for hele kontoen (fra 1.10.2),
+-- fordi minimap'ens udseende normalt er det samme på alle karakterer.
+local function MinimapAngle()
+    local a = ADB and ADB.minimapAngle
+    if type(a) ~= "number" then a = DEFAULTS.minimapAngle end
+    return a
+end
+
+-- Om kanten i en kvart af minimap er rund. Minimap-addons som SexyMap
+-- fortæller formen via GetMinimapShape(): "ROUND", "SQUARE",
+-- "CORNER-<hjørne>" (kun det hjørne er rundt), "SIDE-<side>" (den side er
+-- rund) og "TRICORNER-<hjørne>" (alt er rundt undtagen det modsatte hjørne).
+local function MinimapQuarterRound(shape, top, right)
+    if type(shape) ~= "string" or shape == "ROUND" then return true end
+    if shape == "SQUARE" then return false end
+    local kind, where = shape:match("^(%u+)%-(%u+)$")
+    local v, h = top and "TOP" or "BOTTOM", right and "RIGHT" or "LEFT"
+    if kind == "CORNER" then return where == v .. h end
+    if kind == "SIDE" then return where == v or where == h end
+    if kind == "TRICORNER" then
+        local ov, oh = top and "BOTTOM" or "TOP", right and "LEFT" or "RIGHT"
+        return where ~= ov .. oh
+    end
+    return true
+end
+
+-- Sætter knappen på minimap'ens kant i den gemte vinkel: på cirklen ved en
+-- rund kant og på kvadratets kant ved en firkantet (som andre minimap-knapper).
+-- Måles hver gang, så den følger med, når minimap skifter størrelse eller form.
 local function UpdateMinimapPosition()
-    if not minimapButton then return end
-    local angle = math.rad(S.minimapAngle or DEFAULTS.minimapAngle)
-    local radius = (Minimap:GetWidth() / 2) + 5
+    if not minimapButton or not Minimap then return end
+    local angle = math.rad(MinimapAngle())
+    local cx, cy = math.cos(angle), math.sin(angle)
+    local hw = (Minimap:GetWidth() or 140) / 2 + 5
+    local hh = (Minimap:GetHeight() or 140) / 2 + 5
+    local shape = "ROUND"
+    if GetMinimapShape then
+        local ok, s = pcall(GetMinimapShape)
+        if ok and s then shape = s end
+    end
+    local x, y
+    if MinimapQuarterRound(shape, cy > 0, cx >= 0) then
+        x, y = cx * hw, cy * hh
+    else
+        -- Firkantet: retningen ganges ud til diagonalen og klippes ved
+        -- kanten; hjørnerne trækkes lidt ind, så knappen ikke stikker ud
+        local dw, dh = math.sqrt(2) * hw - 10, math.sqrt(2) * hh - 10
+        x = math.max(-hw, math.min(hw, cx * dw))
+        y = math.max(-hh, math.min(hh, cy * dh))
+    end
     minimapButton:ClearAllPoints()
-    minimapButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+    minimapButton:SetPoint("CENTER", Minimap, "CENTER", x, y)
+    minimapPlaced = { x = x, y = y }
 end
 
 local function OnDragUpdate()
@@ -1299,8 +1494,29 @@ local function OnDragUpdate()
     local px, py = GetCursorPosition()
     local scale = Minimap:GetEffectiveScale()
     px, py = px / scale, py / scale
-    S.minimapAngle = math.deg(math.atan2(py - my, px - mx)) % 360
+    ADB.minimapAngle = math.deg(math.atan2(py - my, px - mx)) % 360
     UpdateMinimapPosition()
+end
+
+-- Har et andet addon (fx SexyMap) flyttet knappen, gemmes dens vinkel ved
+-- logout, så den står samme sted næste gang. Står den, hvor addonet selv
+-- satte den, ændres intet (ellers ville vinklen flytte sig ved firkantede
+-- kanter).
+local function SaveMovedMinimapButton()
+    local b = minimapButton
+    if not b or not b:IsShown() or not Minimap then return end
+    local point, rel, _, x, y = b:GetPoint(1)
+    if point == "CENTER" and rel == Minimap and minimapPlaced and x and y
+        and math.abs(x - minimapPlaced.x) < 0.5 and math.abs(y - minimapPlaced.y) < 0.5 then
+        return
+    end
+    local bx, by = b:GetCenter()
+    local mx, my = Minimap:GetCenter()
+    if not (bx and by and mx and my) then return end
+    local bs, ms = b:GetEffectiveScale(), Minimap:GetEffectiveScale()
+    bx, by, mx, my = bx * bs, by * bs, mx * ms, my * ms
+    if math.abs(bx - mx) < 1 and math.abs(by - my) < 1 then return end
+    ADB.minimapAngle = math.deg(math.atan2(by - my, bx - mx)) % 360
 end
 
 local function CreateMinimapButton()
@@ -1353,6 +1569,17 @@ local function CreateMinimapButton()
     minimapButton = b
     UpdateMinimapPosition()
     if S.showMinimap then b:Show() else b:Hide() end
+    -- Følg med, når minimap skifter størrelse (fx SexyMap)
+    if Minimap.HookScript then
+        pcall(Minimap.HookScript, Minimap, "OnSizeChanged", function() pcall(UpdateMinimapPosition) end)
+    end
+    -- Minimap-addons sætter form og størrelse, når de selv starter, måske
+    -- efter os, så placeringen sættes igen lidt efter login
+    if C_Timer and C_Timer.After then
+        for _, delay in ipairs({ 1, 5 }) do
+            C_Timer.After(delay, function() pcall(UpdateMinimapPosition) end)
+        end
+    end
 end
 
 local function SetMinimapShown(show)
@@ -2447,6 +2674,7 @@ local function BuildSettingsContent(holder, opts)
     -- Giver tooltippens bredde og højde i fuld størrelse.
     local function RenderPreview(itemID, values, hidden)
         pcall(ResetTooltipFade, preview)
+        pcall(HideTierCells, preview)
         preview:SetOwner(previewPanel, "ANCHOR_NONE")
         preview:SetScale(1)
         preview:ClearAllPoints()
@@ -3214,6 +3442,7 @@ pcall(frame.RegisterEvent, frame, "NEW_RECIPE_LEARNED")
 pcall(frame.RegisterEvent, frame, "GET_ITEM_INFO_RECEIVED")
 pcall(frame.RegisterEvent, frame, "TRAINER_SHOW")
 pcall(frame.RegisterEvent, frame, "TRAINER_UPDATE")
+pcall(frame.RegisterEvent, frame, "PLAYER_LOGOUT")
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         -- Indstillinger gemmes pr. karakter. En karakter uden gemte
@@ -3243,11 +3472,20 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         -- (recipeDB). Den funktion er fjernet, så dataene slettes her.
         adb.recipeDB, adb.recipeDBInfo = nil, nil
         adb.collectTrainer = adb.collectTrainer == true   -- slået fra som standard
+        -- Minimap-knappens placering gemmes for kontoen fra 1.10.2. Indtil
+        -- da var den pr. karakter, så den første karakter, der logger på,
+        -- tager sin med.
+        if type(adb.minimapAngle) ~= "number" then
+            adb.minimapAngle = type(db.minimapAngle) == "number" and db.minimapAngle or DEFAULTS.minimapAngle
+        end
+        db.minimapAngle = nil
         ReagentSkillTipsDB = adb
         ADB = adb
         index = nil   -- bygges (igen) med kontoens krav
     elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
         RequestTrainerScan()
+    elseif event == "PLAYER_LOGOUT" then
+        pcall(SaveMovedMinimapButton)
     elseif event == "PLAYER_LOGIN" then
         Safe("minimap button", CreateMinimapButton)
         Safe("options panel", RegisterOptionsPanel)

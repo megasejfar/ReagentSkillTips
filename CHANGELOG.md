@@ -4,6 +4,17 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.10.2 – 2026-12-19
+- Reagent Skill Tips is now licensed under the GNU General Public License version 3 (GPL v3). LibProfessionDB, where the recipe data comes from, changed its license to GPL v3 in v1.10.3. Versions up to and including 1.10.1 stay under the MIT License.
+- The recipe data is updated to WoW: Forever 1.60.1.71542 and LibProfessionDB v1.10.3.
+- Six new WoW: Forever recipes: Blessed Moonwell Water (Alchemy), Dark Iron Brazier (Blacksmithing), Wisplight Lantern (Enchanting), Moongazer's Lens (Engineering), Drums of Glory (Leatherworking) and Shroud of Stars (Tailoring).
+- 128 recipes that showed `?` or a borrowed skill requirement (`*`) now have a known requirement.
+- WoW: Forever changed the reagents of 26 Alchemy recipes, and they are now correct. Most of them need fewer herbs, for example Flask of the Titans needs 20 Gromsblood instead of 30, and several elixirs and potions need a Crystal Vial instead of an Imbued Vial.
+- Skill requirements collected at WoW: Forever's trainers are now built in for 154 recipes (71 more). Many Tailoring recipes require 20–45 less than in Vanilla, for example Bolt of Runecloth 205 and Shadoweave Robe 180.
+- The minimap button now follows the shape and size of the minimap, so it sits on the edge of square minimaps (for example with SexyMap) like other minimap buttons instead of floating outside.
+- The minimap button's position is now saved for the whole account, and if another addon moves the button, its new position is kept after you log out.
+- The four skill levels next to each recipe now line up in columns, right-aligned, so they no longer jump around from line to line. A `*` after the orange level no longer pushes the other numbers.
+
 ## 1.10.1 – 2026-12-17
 - The recipe data is updated to WoW: Forever 1.60.1.71427. The reagents now come straight from WoW: Forever's own client data, so they match the game even before LibProfessionDB is updated.
 - WoW: Forever changed the reagents of 191 recipes in this build, and they are now correct. Most of them are WoW: Forever's own new Tailoring, Leatherworking, Blacksmithing, Enchanting and Engineering recipes, which now need fewer dyes, Sulfuric Acid, Pristine Leather and similar materials. Runecloth Bag no longer needs Cerulean Dye and Magenta Dye.

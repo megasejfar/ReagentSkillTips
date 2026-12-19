@@ -8,7 +8,7 @@
 -- client data does not have these (they are on the server).
 
 local _, ns = ...
-ns.trainerSource = "Collected at WoW: Forever trainers, builds 1.60.1.71346, 1.60.1.71427; 83 recipes"
+ns.trainerSource = "Collected at WoW: Forever trainers, builds 1.60.1.71346, 1.60.1.71427; 154 recipes"
 ns.trainerReq = {
     -- Alchemy
     [1249630] = 40, -- Cerulean Dye
@@ -42,6 +42,46 @@ ns.trainerReq = {
     [1230171] = 20, -- Sharpening Wheel
     [1252230] = 35, -- Strange Copper Boots
     [3294] = 45, -- Thick War Axe
+    -- Enchanting
+    [13529] = 145, -- Enchant 2H Weapon - Lesser Impact
+    [7745] = 100, -- Enchant 2H Weapon - Minor Impact
+    [7863] = 125, -- Enchant Boots - Minor Stamina
+    [13622] = 150, -- Enchant Bracer - Lesser Intellect
+    [13501] = 130, -- Enchant Bracer - Lesser Stamina
+    [7779] = 80, -- Enchant Bracer - Minor Agility
+    [7457] = 50, -- Enchant Bracer - Minor Stamina
+    [7420] = 15, -- Enchant Chest - Inferior Stamina
+    [13607] = 145, -- Enchant Chest - Intellect
+    [13538] = 140, -- Enchant Chest - Lesser Absorption
+    [7748] = 60, -- Enchant Chest - Lesser Stamina
+    [7426] = 40, -- Enchant Chest - Minor Absorption
+    [13626] = 150, -- Enchant Chest - Minor Stats
+    [7857] = 120, -- Enchant Chest - Stamina
+    [7861] = 125, -- Enchant Cloak - Lesser Fire Resistance
+    [13421] = 115, -- Enchant Cloak - Lesser Protection
+    [7771] = 70, -- Enchant Cloak - Minor Protection
+    [7454] = 45, -- Enchant Cloak - Minor Resistance
+    [13485] = 130, -- Enchant Shield - Lesser Spirit
+    [13378] = 105, -- Enchant Shield - Minor Stamina
+    [13503] = 140, -- Enchant Weapon - Lesser Striking
+    [7788] = 90, -- Enchant Weapon - Minor Striking
+    [1230643] = 20, -- Enchanted Lute
+    [14807] = 70, -- Greater Magic Wand
+    [14293] = 10, -- Lesser Magic Wand
+    [13628] = 150, -- Runed Golden Rod
+    [7795] = 100, -- Runed Silver Rod
+    -- Engineering
+    [7430] = 50, -- Arclight Spanner
+    [3929] = 75, -- Coarse Blasting Powder
+    [3931] = 75, -- Coarse Dynamite
+    [3926] = 65, -- Copper Modulator
+    [3924] = 50, -- Copper Tube
+    [3930] = 75, -- Crafted Heavy Shot
+    [3977] = 60, -- Crude Scope
+    [3922] = 30, -- Handful of Copper Bolts
+    [1230656] = 20, -- Reagent Bot
+    [3925] = 50, -- Rough Boomstick
+    [3923] = 30, -- Rough Copper Bomb
     -- First Aid
     [7928] = 150, -- Silk Bandage
     -- Leatherworking
@@ -75,38 +115,83 @@ ns.trainerReq = {
     [3304] = 65, -- Smelt Tin
     [10098] = 230, -- Smelt Truesilver
     -- Tailoring
+    [8760] = 120, -- Azure Silk Hood
+    [8758] = 115, -- Azure Silk Pants
+    [3859] = 125, -- Azure Silk Vest
     [2395] = 40, -- Barbaric Linen Vest
+    [1257429] = 150, -- Black Slippers
     [2394] = 25, -- Blue Linen Shirt
+    [18401] = 205, -- Bolt of Runecloth
+    [3839] = 100, -- Bolt of Silk Cloth
     [2964] = 55, -- Bolt of Woolen Cloth
     [3914] = 25, -- Brown Linen Pants
     [7623] = 25, -- Brown Linen Robe
     [2385] = 10, -- Brown Linen Vest
+    [3848] = 85, -- Double-stitched Woolen Shoulders
+    [12092] = 205, -- Dreamweave Circlet
     [1229504] = 20, -- Faction Banner
+    [1257428] = 150, -- Fiery Slippers
+    [1257427] = 150, -- Frothing Slippers
+    [1257426] = 150, -- Gilded Slippers
+    [3852] = 105, -- Gloves of Meditation
+    [1257430] = 150, -- Golden Slippers
+    [2406] = 80, -- Gray Woolen Shirt
     [3841] = 35, -- Green Linen Bracers
     [2396] = 40, -- Green Linen Shirt
+    [2399] = 60, -- Green Woolen Vest
     [3842] = 45, -- Handstitched Linen Britches
     [3840] = 25, -- Heavy Linen Gloves
+    [3843] = 60, -- Heavy Woolen Gloves
+    [3850] = 85, -- Heavy Woolen Pants
+    [6690] = 110, -- Lesser Wizard's Robe
     [3755] = 5, -- Linen Bag
     [8776] = 15, -- Linen Belt
     [2386] = 40, -- Linen Boots
     [1257368] = 35, -- Novice Arcanist's Sash
     [1257369] = 35, -- Novice Ardent's Sash
+    [6521] = 70, -- Pearl-clasped Cloak
+    [1257431] = 150, -- Radiant Slippers
     [2392] = 25, -- Red Linen Shirt
     [2397] = 35, -- Reinforced Linen Cape
+    [18402] = 210, -- Runecloth Belt
+    [12082] = 200, -- Shadoweave Boots
+    [12071] = 190, -- Shadoweave Gloves
+    [12052] = 175, -- Shadoweave Pants
+    [12055] = 180, -- Shadoweave Robe
+    [12076] = 195, -- Shadoweave Shoulders
     [8465] = 25, -- Simple Dress
     [12046] = 50, -- Simple Kilt
     [12045] = 20, -- Simple Linen Boots
+    [3813] = 125, -- Small Silk Pack
+    [3845] = 55, -- Soft-soled Linen Boots
+    [3855] = 100, -- Spidersilk Boots
+    [3866] = 85, -- Stylish Red Shirt
     [7624] = 25, -- White Linen Robe
     [2393] = 1, -- White Linen Shirt
+    [8467] = 85, -- White Woolen Dress
+    [3757] = 50, -- Woolen Bag
+    [2401] = 70, -- Woolen Boots
     [2402] = 55, -- Woolen Cape
 }
 
 -- Trainers that players have visited: name, zone, position (0-100) and profession
 ns.trainerNPCs = {
+    [11044] = { n = "Doctor Martin Felben", z = "Undercity", x = 46.7, y = 73.5, p = 171 },
     [11047] = { n = "Kray", z = "Thunder Bluff", x = 47.0, y = 34.4, p = 171 },
+    [11046] = { n = "Whuut", z = "Orgrimmar", x = 56.1, y = 33.0, p = 171 },
     [4605] = { n = "Basil Frye", z = "Undercity", x = 60.1, y = 28.8, p = 164 },
+    [10266] = { n = "Ug'thok", z = "Orgrimmar", x = 80.6, y = 23.4, p = 164 },
+    [3345] = { n = "Godan", z = "Orgrimmar", x = 53.8, y = 38.3, p = 333 },
+    [4586] = { n = "Graham Van Talen", z = "Undercity", x = 75.5, y = 72.5, p = 202 },
+    [2857] = { n = "Thund", z = "Orgrimmar", x = 76.0, y = 24.5, p = 202 },
     [4591] = { n = "Mary Edras", z = "Undercity", x = 73.6, y = 55.5, p = 129 },
     [223] = { n = "Dan Golthas", z = "Undercity", x = 70.7, y = 59.0, p = 165 },
+    [5811] = { n = "Kamari", z = "Orgrimmar", x = 63.2, y = 45.0, p = 165 },
     [4598] = { n = "Brom Killian", z = "Undercity", x = 55.8, y = 36.9, p = 186 },
+    [3357] = { n = "Makaru", z = "Orgrimmar", x = 73.2, y = 26.3, p = 186 },
     [3523] = { n = "Bowen Brisboise", z = "Tirisfal Glades", x = 52.6, y = 55.6, p = 197 },
+    [2399] = { n = "Daryl Stack", z = "Hillsbrad Foothills", x = 63.7, y = 20.8, p = 197 },
+    [4578] = { n = "Josephine Lister", z = "Undercity", x = 86.6, y = 22.7, p = 197 },
+    [3363] = { n = "Magar", z = "Orgrimmar", x = 63.4, y = 50.2, p = 197 },
+    [2855] = { n = "Snang", z = "Orgrimmar", x = 62.7, y = 49.7, p = 197 },
 }

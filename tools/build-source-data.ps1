@@ -5,7 +5,7 @@
 
         powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-source-data.ps1
 
-    Kilden er LibProfessionDB (MIT): Sources.lua (trænere, vendors, quests,
+    Kilden er LibProfessionDB (GPL v3 fra v1.10.3, MIT til og med v1.10.2): Sources.lua (trænere, vendors, quests,
     containere og drops fra WotLK/Cata-databaserne), VendorSources.lua
     (Forevers egne vendors) og SourceNames.lua (NPC-navne, kun engelsk).
     Hvilke opskrifter der tages med, afgøres af Data.lua: dem uden krav (q)

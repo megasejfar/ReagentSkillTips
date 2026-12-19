@@ -2,7 +2,7 @@
 
 A World of Warcraft: Forever addon that shows in the item tooltip what a reagent is used for: which professions, which recipes and at which skill levels, and which class spells use it. The recipes are coloured for your character's current skill, so you can see at a glance whether a material is useful for levelling a profession. For items a profession can make, it shows how they are crafted and, with Auctionator, whether crafting or buying is cheaper.
 
-Author: Fenthras · Game: WoW: Forever (interface 16001) · License: MIT
+Author: Fenthras · Game: WoW: Forever (interface 16001) · License: GPL v3
 
 ## Example
 
@@ -119,6 +119,6 @@ Found a recipe with wrong skill levels? Open an [issue](../../issues) with the r
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Copyright (c) 2026 Fenthras. Reagent Skill Tips is licensed under the GNU General Public License version 3. See [LICENSE](LICENSE). Versions up to and including 1.10.1 were released under the MIT License.
 
-The recipe data in `Data.lua` comes from LibProfessionDB, Copyright (c) 2026 Pimptasty, used under the MIT License. The full license text is at the top of `Data.lua`.
+The recipe data in `Data.lua` and `SourceData.lua` comes from LibProfessionDB by Pimptasty, which is licensed under GPL v3 from v1.10.3 (MIT up to and including v1.10.2). That is why Reagent Skill Tips is GPL v3 from 1.10.2. The license text is also at the top of `Data.lua`.
