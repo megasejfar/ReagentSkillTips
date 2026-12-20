@@ -4,6 +4,11 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.11.0 – 2026-12-20
+- New setting under Tooltip → Sorting: sort the recipes by Default, Name, Orange, Yellow, Green or Grey, and switch between ascending and descending with the button next to it. Default is the order used until now (by skill requirement, lowest first). Recipes with an unknown level (?) are always last. The order also applies to "Crafted with" and to `/rst item`.
+- New command `/rst sort [default | name | orange | yellow | green | grey] [asc | desc]`.
+- Without Shift, the list now shows the first recipes that are not grey for you in the chosen order, and only adds grey recipes if there are too few.
+
 ## 1.10.2 – 2026-12-19
 - Reagent Skill Tips is now licensed under the GNU General Public License version 3 (GPL v3). LibProfessionDB, where the recipe data comes from, changed its license to GPL v3 in v1.10.3. Versions up to and including 1.10.1 stay under the MIT License.
 - The recipe data is updated to WoW: Forever 1.60.1.71542 and LibProfessionDB v1.10.3.

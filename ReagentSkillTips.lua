@@ -62,6 +62,8 @@ local DEFAULTS = {
     compact          = false, -- kun ikonlinjen uden Shift
     hideNumbers      = false, -- skjul de fire skill-tal
     showKnown        = true,  -- flueben ved kendte, kryds ved ukendte opskrifter
+    sortBy           = "default", -- sortering: default, name, orange, yellow, green, grey
+    sortDesc         = false, -- faldende rækkefølge
     tooltipTransparency = 0,  -- baggrundens gennemsigtighed i tooltips med reagent-info (0-100 %)
     showClassSpells  = true,  -- class-spells i tooltippen
     onlyMyClass      = false, -- kun egen class (når class-spells vises)
@@ -340,6 +342,56 @@ local function SortKey(e)
     if e.yellow then return e.yellow end
     if e.tiers then return e.tiers[3] end
     return 9999
+end
+
+-- Sortering af opskrifter ("Sort recipes by" og knappen ved siden af).
+-- "default" er rækkefølgen fra før 1.11.0: skill-kravet, og hvor det er
+-- ukendt, det gule niveau. Ukendte tal står altid sidst, også faldende, og
+-- ved lige tal sorteres efter navn.
+local SORT_TIER = { orange = 1, yellow = 2, green = 3, grey = 4 }
+
+local function NormSortBy(v)
+    if v == "name" or SORT_TIER[v] then return v end
+    return "default"
+end
+
+local function SortSetting()
+    return NormSortBy(S.sortBy), S.sortDesc and true or false
+end
+
+local function SortValue(e, by)
+    if by == "default" then
+        local k = SortKey(e)
+        if k ~= 9999 then return k end
+        return nil
+    end
+    local t = SORT_TIER[by]
+    return t and e.tiers and e.tiers[t] or nil
+end
+
+local function LowerName(e)
+    return string.lower(e.name or "")
+end
+
+local function RecipeLess(a, b, by, desc)
+    if by == "name" then
+        local na, nb = LowerName(a), LowerName(b)
+        if na ~= nb then
+            if desc then return na > nb end
+            return na < nb
+        end
+        return a.id < b.id
+    end
+    local va, vb = SortValue(a, by), SortValue(b, by)
+    if va ~= vb then
+        if va == nil then return false end
+        if vb == nil then return true end
+        if desc then return va > vb end
+        return va < vb
+    end
+    local na, nb = LowerName(a), LowerName(b)
+    if na ~= nb then return na < nb end
+    return a.id < b.id
 end
 
 local function BuildIndex()
@@ -930,11 +982,14 @@ local function AddCraftInfo(tooltip, itemID, forceExpanded)
 
     -- Egne professions først. Filteret for professions bruges ikke her:
     -- "Crafted with" er netop til items fra professions, man ikke selv har.
+    -- Derefter den valgte sortering ("Sort recipes by").
     local list = {}
     for i, u in ipairs(made) do list[i] = u end
+    local sortBy, sortDesc = SortSetting()
     table.sort(list, function(a, b)
         local oa, ob = skills[a.e.profId] ~= nil, skills[b.e.profId] ~= nil
         if oa ~= ob then return oa end
+        if sortBy ~= "default" or sortDesc then return RecipeLess(a.e, b.e, sortBy, sortDesc) end
         local ka, kb = SortKey(a.e), SortKey(b.e)
         if ka ~= kb then return ka < kb end
         return a.e.id < b.e.id
@@ -1123,6 +1178,15 @@ local function AddReagentInfo(tooltip, itemID, forceExpanded)
     table.sort(order, OwnFirst)
     table.sort(all, OwnFirst)
 
+    -- Opskrifterne i den valgte rækkefølge. Listerne fra indekset står
+    -- allerede i standardrækkefølgen (stigende); grupperne er nye tabeller,
+    -- så de kan sorteres uden at røre indekset.
+    local sortBy, sortDesc = SortSetting()
+    if sortBy ~= "default" or sortDesc then
+        local function Less(x, y) return RecipeLess(x.e, y.e, sortBy, sortDesc) end
+        for _, g in pairs(groups) do table.sort(g, Less) end
+    end
+
     -- Class-spells: ikonerne viser alle classes, der bruger itemet, og
     -- indstillingen bestemmer, hvilke classes der får en sektion. Din egen
     -- class først, derefter alfabetisk.
@@ -1179,8 +1243,10 @@ local function AddReagentInfo(tooltip, itemID, forceExpanded)
             or ("|cff808080" .. L.NOT_LEARNED .. "|r")
         tooltip:AddDoubleLine(IconString(p, 14) .. " " .. ProfName(p, localNames), right, 1, 0.82, 0)
 
-        -- Uden Shift vises et udsnit. Grå opskrifter kan skjules helt,
-        -- og ellers starter listen ved den første opskrift der ikke er grå.
+        -- Uden Shift vises et udsnit. Grå opskrifter kan skjules helt. Ellers
+        -- vises de første opskrifter, der ikke er grå, i den valgte
+        -- rækkefølge; er der for få, fyldes op med dem, der senest blev grå
+        -- (højeste grå grænse). Udsnittet står i den valgte rækkefølge.
         local shown = g
         if not expanded then
             if S.hideGrey and skill then
@@ -1190,16 +1256,34 @@ local function AddReagentInfo(tooltip, itemID, forceExpanded)
                 end
             end
             if #shown > maxLines then
-                local first = 1
-                if skill then
-                    local start = #shown
-                    for i, ref in ipairs(shown) do
-                        if DifficultyColor(ref.e, skill) ~= COLOR.grey then start = i break end
-                    end
-                    first = math.max(1, math.min(start, #shown - maxLines + 1))
-                end
                 local cut = {}
-                for i = first, first + maxLines - 1 do cut[#cut + 1] = shown[i] end
+                if skill then
+                    local pick, nPick, greys = {}, 0, {}
+                    for i, ref in ipairs(shown) do
+                        if DifficultyColor(ref.e, skill) ~= COLOR.grey then
+                            if nPick < maxLines then pick[i] = true; nPick = nPick + 1 end
+                        else
+                            greys[#greys + 1] = i
+                        end
+                    end
+                    if nPick < maxLines then
+                        local function GreyLevel(i)
+                            local t = shown[i].e.tiers
+                            return (t and t[4]) or SortKey(shown[i].e)
+                        end
+                        table.sort(greys, function(x, y)
+                            local gx, gy = GreyLevel(x), GreyLevel(y)
+                            if gx ~= gy then return gx > gy end
+                            return x > y
+                        end)
+                        for k = 1, math.min(#greys, maxLines - nPick) do pick[greys[k]] = true end
+                    end
+                    for i, ref in ipairs(shown) do
+                        if pick[i] then cut[#cut + 1] = ref end
+                    end
+                else
+                    for i = 1, maxLines do cut[i] = shown[i] end
+                end
                 shown = cut
             end
         end
@@ -1645,6 +1729,7 @@ local SETTING_KEYS = {
     "enabled", "compact", "showCounts", "hideNumbers", "hideGrey", "showKnown",
     "showUnlearned", "showClassSpells", "onlyMyClass", "showEvents", "showCrafted",
     "showPrices", "showMinimap", "maxPerProfession", "tooltipTransparency",
+    "sortBy", "sortDesc",
 }
 
 local TRANSPARENCY_STEP = 5
@@ -1665,6 +1750,7 @@ local function NormValue(key, v)
         n = math.floor(n / TRANSPARENCY_STEP + 0.5) * TRANSPARENCY_STEP
         return math.max(0, math.min(100, n))
     end
+    if key == "sortBy" then return NormSortBy(v) end
     return v and true or false
 end
 
@@ -2003,6 +2089,119 @@ local function Segmented(parent, choices, onPick)
     return f
 end
 
+local MEDIA = "Interface\\AddOns\\" .. (ADDON_NAME or "ReagentSkillTips") .. "\\Media\\"
+
+-- Rulleliste i samme flade stil. choices = { { value, text, col }, ... };
+-- onPick(value). Listen folder ud under feltet og lukker ved et valg, ved
+-- klik på feltet igen og ved klik et andet sted.
+local function FlatDropdown(parent, width, choices, onPick)
+    local ITEM_H = 20
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, 22)
+    RoundBox(b, C.bg, C.border, 6)
+    RoundRect(b, { 1, 1, 1 }, 6, "HIGHLIGHT", 0, 0, 0.06)
+    b.text = Text(b, 12, C.text)
+    b.text:SetPoint("LEFT", 9, 0)
+    b.arrow = b:CreateTexture(nil, "OVERLAY")
+    b.arrow:SetTexture(MEDIA .. "Chevron")
+    b.arrow:SetVertexColor(C.muted[1], C.muted[2], C.muted[3], 1)
+    b.arrow:SetSize(10, 10)
+    b.arrow:SetPoint("RIGHT", -8, 0)
+
+    local list = CreateFrame("Frame", nil, b)
+    list:SetFrameStrata("FULLSCREEN_DIALOG")
+    list:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
+    list:SetSize(width, #choices * ITEM_H + 6)
+    RoundBox(list, C.bg, C.border, 6)
+    list:EnableMouse(true)
+    list:Hide()
+
+    -- Usynlig flade under listen, men over vinduet: et klik et andet sted
+    -- lukker listen
+    local catcher = CreateFrame("Button", nil, list)
+    catcher:SetFrameStrata("FULLSCREEN")
+    catcher:SetAllPoints(UIParent)
+    catcher:SetScript("OnClick", function() list:Hide() end)
+
+    b.items = {}
+    for i, c in ipairs(choices) do
+        local it = CreateFrame("Button", nil, list)
+        it:SetHeight(ITEM_H)
+        it:SetPoint("TOPLEFT", 3, -3 - (i - 1) * ITEM_H)
+        it:SetPoint("TOPRIGHT", -3, -3 - (i - 1) * ITEM_H)
+        it.sel = RoundRect(it, C.line, 4, "ARTWORK")
+        it.sel:Hide()
+        RoundRect(it, { 1, 1, 1 }, 4, "HIGHLIGHT", 0, 0, 0.06)
+        local col = c.col or C.text
+        it.text = Text(it, 12, col)
+        it.text:SetPoint("LEFT", 6, 0)
+        it.text:SetText(c.text)
+        it.value = c.value
+        it:SetScript("OnClick", function(self)
+            list:Hide()
+            onPick(self.value)
+        end)
+        b.items[i] = it
+    end
+
+    b:SetScript("OnClick", function()
+        if list:IsShown() then list:Hide() else list:Show() end
+    end)
+    b:SetScript("OnHide", function() list:Hide() end)
+
+    function b:Select(value)
+        for i, c in ipairs(choices) do
+            if c.value == value then
+                local col = c.col or C.text
+                self.text:SetText(c.text)
+                self.text:SetTextColor(col[1], col[2], col[3])
+                self.items[i].sel:Show()
+            else
+                self.items[i].sel:Hide()
+            end
+        end
+    end
+    return b
+end
+
+-- Knap med ikon, der skifter mellem stigende og faldende. onToggle().
+-- Mouseover viser, hvilken retning der er valgt.
+local function SortOrderButton(parent, onToggle)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(26, 22)
+    RoundBox(b, C.bg, C.border, 6)
+    RoundRect(b, { 1, 1, 1 }, 6, "HIGHLIGHT", 0, 0, 0.08)
+    b.icon = b:CreateTexture(nil, "OVERLAY")
+    b.icon:SetSize(14, 14)
+    b.icon:SetPoint("CENTER")
+    local function ShowTip(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.desc and "Descending" or "Ascending", 1, 1, 1)
+        GameTooltip:Show()
+    end
+    function b:SetDesc(desc)
+        self.desc = desc and true or false
+        self.icon:SetTexture(MEDIA .. (self.desc and "SortDesc" or "SortAsc"))
+        self.icon:SetVertexColor(C.text[1], C.text[2], C.text[3], 1)
+        if GameTooltip:GetOwner() == self and GameTooltip:IsShown() then ShowTip(self) end
+    end
+    b:SetScript("OnEnter", ShowTip)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function() onToggle() end)
+    b:SetDesc(false)
+    return b
+end
+
+-- Valgene i "Sort recipes by" (farverne er tooltippens)
+local SORT_LABELS = {
+    { value = "default", text = "Default" },
+    { value = "name",    text = "Name" },
+    { value = "orange",  text = "Orange", col = { 1, 0.502, 0.251 } },
+    { value = "yellow",  text = "Yellow", col = { 1, 1, 0 } },
+    { value = "green",   text = "Green",  col = { 0.251, 0.749, 0.251 } },
+    { value = "grey",    text = "Grey",   col = { 0.6, 0.6, 0.6 } },
+}
+
 -- Vandret slider: træk med musen, eller brug musehjulet. onChange(v).
 local function FlatSlider(parent, width, minV, maxV, step, onChange)
     local KNOB = 12
@@ -2250,6 +2449,21 @@ local function BuildSettingsContent(holder, opts)
         SliderRow(card, "maxPerProfession", "Recipes without Shift",
             "How many recipes, spells and quests are shown per profession, class or event before you hold Shift (1-" .. MAX_LINES .. ").",
             1, MAX_LINES, 1, "")
+        y = EndCard(card, y)
+        y = Header(page, y, "Sorting")
+        card = NewCard(page, y)
+        local sortRow = AddRow(card, "Sort recipes by")
+        local order = SortOrderButton(sortRow, function()
+            ctl.pending.values.sortDesc = not ctl.pending.values.sortDesc
+            ctl:Refresh()
+        end)
+        order:SetPoint("RIGHT", 0, 0)
+        local drop = FlatDropdown(sortRow, 110, SORT_LABELS, function(value)
+            ctl.pending.values.sortBy = value
+            ctl:Refresh()
+        end)
+        drop:SetPoint("RIGHT", order, "LEFT", -6, 0)
+        ctl.sortDrop, ctl.sortOrder = drop, order
         y = EndCard(card, y)
         y = Header(page, y, "Details")
         card = NewCard(page, y)
@@ -2784,6 +2998,10 @@ local function BuildSettingsContent(holder, opts)
         if v.showClassSpells then mode = v.onlyMyClass and "mine" or "all" end
         self.classSeg:Select(mode)
 
+        -- Sortering
+        self.sortDrop:Select(NormSortBy(v.sortBy))
+        self.sortOrder:SetDesc(v.sortDesc)
+
         -- Listen bruges ikke, når "Only my own professions" er slået til
         local ownOnly = not v.showUnlearned
         for _, r in ipairs(self.profRows) do
@@ -3221,6 +3439,8 @@ local function Help()
     print("  /rst grey  - toggle: hide grey recipes")
     print("  /rst compact  - toggle: only icons until you hold Shift")
     print("  /rst numbers  - toggle: show or hide the skill numbers")
+    local sortBy, sortDesc = SortSetting()
+    print("  /rst sort [default | name | orange | yellow | green | grey] [asc | desc]  - how recipes are sorted (now " .. sortBy .. ", " .. (sortDesc and "descending" or "ascending") .. ")")
     print("  /rst known  - toggle: mark known recipes")
     print("  /rst item <itemID or link>  - print the info in chat")
     print("  /rst status  - check the data and your skills")
@@ -3311,6 +3531,22 @@ SlashHandler = function(msg)
     elseif cmd == "numbers" then
         S.hideNumbers = not S.hideNumbers
         Print("skill numbers " .. (S.hideNumbers and "hidden" or "shown"))
+    elseif cmd == "sort" then
+        local by, desc
+        for word in (rest or ""):lower():gmatch("%S+") do
+            if word == "asc" or word == "ascending" then desc = false
+            elseif word == "desc" or word == "descending" then desc = true
+            elseif word == "gray" then by = "grey"
+            elseif word == "default" or word == "name" or SORT_TIER[word] then by = word
+            else
+                Print("usage: /rst sort [default | name | orange | yellow | green | grey] [asc | desc]")
+                return
+            end
+        end
+        if by then S.sortBy = by end
+        if desc ~= nil then S.sortDesc = desc end
+        local sortBy, sortDesc = SortSetting()
+        Print("recipes are sorted by " .. sortBy .. ", " .. (sortDesc and "descending" or "ascending"))
     elseif cmd == "item" then
         local id = ParseItemID(rest)
         if not id then Print("usage: /rst item <itemID or link>") return end

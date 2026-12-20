@@ -28,7 +28,8 @@ The four numbers are the skill levels where the recipe turns **orange, yellow, g
 - **Crafted with**: items a profession can make show the profession, your skill in it and the reagents, also for professions you do not have.
 - **Craft or buy (with Auctionator)**: what it costs to craft the item, what it costs to buy it, and which is cheaper. Each reagent uses the cheaper of the vendor and the auction house price from Auctionator's latest scan. Hold Shift to see each reagent's price and how old the prices are. Common vendor reagents have built-in vendor prices. Missing prices are shown as "at least", "no price" or "not seen on AH", never as a wrong number. Auctionator is optional: without it, the profession and reagents are still shown.
 - Your own professions and class are listed first. `x2` shows when a recipe or spell uses more than one of the item.
-- **Hold Shift** to see all recipes. Without Shift, the list starts at the first recipe that is not grey for you.
+- **Hold Shift** to see all recipes. Without Shift, the list shows the first recipes that are not grey for you.
+- **Sorting**: sort the recipes by skill requirement (default), name or one of the four skill levels, ascending or descending.
 - Works in normal item tooltips and in chat links.
 
 ## Installation
@@ -46,7 +47,7 @@ Versions before 1.4.0 needed LibProfessionDB. You can uninstall it (and Ace3 and
 
 Click the minimap button, or open **Esc → Options → AddOns → Reagent Skill Tips**. The settings are split into tabs, and the settings window shows a live preview of a tooltip while you change them (choose Silk Cloth, Light Feather, Small Furry Paw or Mana Potion above it). Hover over a setting to see what it does.
 
-- **Tooltip**: show info in tooltips, compact view (only icons until you hold Shift), how many recipes are shown without Shift (1–30), reagent counts (x2), skill numbers, grey recipes and known recipes.
+- **Tooltip**: show info in tooltips, compact view (only icons until you hold Shift), how many recipes are shown without Shift (1–30), reagent counts (x2), skill numbers, grey recipes and known recipes. Under Sorting, choose how recipes are sorted (Default, Name, Orange, Yellow, Green or Grey) and click the button next to it to switch between ascending and descending.
 - **Professions**: only my own professions, or turn each profession on or off.
 - **Classes and events**: class spells (Off, All classes or My class), and event quests (Darkmoon Faire).
 - **Crafting**: show how items are crafted, and show prices (needs Auctionator).
@@ -63,6 +64,7 @@ Changes are saved when you click **Save**. **Reset to defaults** sets everything
 | `/rst options` | Open the settings under Options → AddOns |
 | `/rst item <itemID or link>` | Print the info for an item in chat |
 | `/rst known` | Turn the check/cross marks on or off |
+| `/rst sort [default \| name \| orange \| yellow \| green \| grey] [asc \| desc]` | How recipes are sorted (no word: show the current order) |
 | `/rst transparency <0-100>` | Set the background transparency of tooltips with reagent info |
 | `/rst classes [all \| mine \| off]` | Class spells in tooltips: all classes, only your class or off (no word: on/off) |
 | `/rst events` | Turn the event quests (Darkmoon Faire) on or off |
