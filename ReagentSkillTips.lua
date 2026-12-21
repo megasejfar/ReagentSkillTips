@@ -58,7 +58,7 @@ local DEFAULTS = {
     showUnlearned    = true,  -- vis også professions karakteren ikke har
     maxPerProfession = 6,     -- antal opskrifter pr. profession uden Shift
     showCounts       = true,  -- vis antal (x2) hvis en opskrift bruger flere
-    hideGrey         = false, -- skjul grå opskrifter i egne professions (uden Shift)
+    hideGrey         = false, -- skjul grå opskrifter i egne professions (også med Shift)
     compact          = false, -- kun ikonlinjen uden Shift
     hideNumbers      = false, -- skjul de fire skill-tal
     showKnown        = true,  -- flueben ved kendte, kryds ved ukendte opskrifter
@@ -1243,18 +1243,21 @@ local function AddReagentInfo(tooltip, itemID, forceExpanded)
             or ("|cff808080" .. L.NOT_LEARNED .. "|r")
         tooltip:AddDoubleLine(IconString(p, 14) .. " " .. ProfName(p, localNames), right, 1, 0.82, 0)
 
-        -- Uden Shift vises et udsnit. Grå opskrifter kan skjules helt. Ellers
-        -- vises de første opskrifter, der ikke er grå, i den valgte
-        -- rækkefølge; er der for få, fyldes op med dem, der senest blev grå
-        -- (højeste grå grænse). Udsnittet står i den valgte rækkefølge.
+        -- Grå opskrifter kan skjules helt, også med Shift (ikke i chatten,
+        -- /rst item, som viser alt). Uden Shift vises et udsnit: de første
+        -- opskrifter, der ikke er grå, i den valgte rækkefølge; er der for
+        -- få, fyldes op med dem, der senest blev grå (højeste grå grænse).
+        -- Udsnittet står i den valgte rækkefølge. "+N more (hold Shift)"
+        -- tæller kun de opskrifter, Shift viser.
         local shown = g
-        if not expanded then
-            if S.hideGrey and skill then
-                shown = {}
-                for _, ref in ipairs(g) do
-                    if DifficultyColor(ref.e, skill) ~= COLOR.grey then shown[#shown + 1] = ref end
-                end
+        if S.hideGrey and skill and not forceExpanded then
+            shown = {}
+            for _, ref in ipairs(g) do
+                if DifficultyColor(ref.e, skill) ~= COLOR.grey then shown[#shown + 1] = ref end
             end
+        end
+        local available = #shown
+        if not expanded then
             if #shown > maxLines then
                 local cut = {}
                 if skill then
@@ -1306,7 +1309,7 @@ local function AddReagentInfo(tooltip, itemID, forceExpanded)
                 tooltip:AddLine(left)
             end
         end
-        hidden = hidden + (#g - #shown)
+        hidden = hidden + (available - #shown)
     end
 
     -- Class-spells: class-navn i class-farve, derefter spells med level.
@@ -1707,7 +1710,7 @@ local CHECKS = {
     hideNumbers = { label = "Show skill numbers", invert = true,
         tip = "Show the four skill levels (orange, yellow, green and grey) next to each recipe." },
     hideGrey = { label = "Show grey recipes", invert = true,
-        tip = "When this is off, recipes that give no skill-ups in your own professions are hidden until you hold Shift." },
+        tip = "When this is off, recipes that give no skill-ups in your own professions are hidden, also when you hold Shift." },
     showKnown = { label = "Mark known recipes",
         tip = "Green check for recipes this character knows, red cross for recipes it does not know yet. Open each profession window once so the addon can see your recipes." },
     showUnlearned = { label = "Only my own professions", invert = true,

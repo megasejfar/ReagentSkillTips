@@ -8,7 +8,7 @@
 -- client data does not have these (they are on the server).
 
 local _, ns = ...
-ns.trainerSource = "Collected at WoW: Forever trainers, builds 1.60.1.71346, 1.60.1.71427; 154 recipes"
+ns.trainerSource = "Collected at WoW: Forever trainers, builds 1.60.1.71346, 1.60.1.71427, 1.60.1.71542; 154 recipes"
 ns.trainerReq = {
     -- Alchemy
     [1249630] = 40, -- Cerulean Dye
@@ -187,6 +187,7 @@ ns.trainerNPCs = {
     [4591] = { n = "Mary Edras", z = "Undercity", x = 73.6, y = 55.5, p = 129 },
     [223] = { n = "Dan Golthas", z = "Undercity", x = 70.7, y = 59.0, p = 165 },
     [5811] = { n = "Kamari", z = "Orgrimmar", x = 63.2, y = 45.0, p = 165 },
+    [3549] = { n = "Shelene Rhobart", z = "Tirisfal Glades", x = 65.4, y = 60.1, p = 165 },
     [4598] = { n = "Brom Killian", z = "Undercity", x = 55.8, y = 36.9, p = 186 },
     [3357] = { n = "Makaru", z = "Orgrimmar", x = 73.2, y = 26.3, p = 186 },
     [3523] = { n = "Bowen Brisboise", z = "Tirisfal Glades", x = 52.6, y = 55.6, p = 197 },

@@ -4,6 +4,10 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.11.1 – 2026-12-21
+- When "Show grey recipes" is off, grey recipes are now also hidden when you hold Shift. "+N more (hold Shift)" only counts the recipes Shift shows. `/rst item` in chat still shows all recipes.
+- The recipe data is updated to LibProfessionDB v1.10.4 (no changes to recipes, skill levels or reagents).
+
 ## 1.11.0 – 2026-12-20
 - New setting under Tooltip → Sorting: sort the recipes by Default, Name, Orange, Yellow, Green or Grey, and switch between ascending and descending with the button next to it. Default is the order used until now (by skill requirement, lowest first). Recipes with an unknown level (?) are always last. The order also applies to "Crafted with" and to `/rst item`.
 - New command `/rst sort [default | name | orange | yellow | green | grey] [asc | desc]`.

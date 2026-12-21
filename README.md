@@ -28,7 +28,7 @@ The four numbers are the skill levels where the recipe turns **orange, yellow, g
 - **Crafted with**: items a profession can make show the profession, your skill in it and the reagents, also for professions you do not have.
 - **Craft or buy (with Auctionator)**: what it costs to craft the item, what it costs to buy it, and which is cheaper. Each reagent uses the cheaper of the vendor and the auction house price from Auctionator's latest scan. Hold Shift to see each reagent's price and how old the prices are. Common vendor reagents have built-in vendor prices. Missing prices are shown as "at least", "no price" or "not seen on AH", never as a wrong number. Auctionator is optional: without it, the profession and reagents are still shown.
 - Your own professions and class are listed first. `x2` shows when a recipe or spell uses more than one of the item.
-- **Hold Shift** to see all recipes. Without Shift, the list shows the first recipes that are not grey for you.
+- **Hold Shift** to see all recipes. Without Shift, the list shows the first recipes that are not grey for you. When "Show grey recipes" is off, grey recipes are hidden, also when you hold Shift.
 - **Sorting**: sort the recipes by skill requirement (default), name or one of the four skill levels, ascending or descending.
 - Works in normal item tooltips and in chat links.
 
