@@ -17,11 +17,19 @@
     Kun trainerReq og trainerNPCs læses. Udviklingsversioner af 1.10.0 kunne
     gemme recipeDB (krav fra Ackis Recipe List, "All rights reserved"); den
     må aldrig læses eller bygges ind.
+
+    Fra 1.12.0 bygges også tools\manual-requirements.csv ind (krav, som
+    forfatteren har slået op i hånden): ns.manualReq (kravet), ns.noOrange
+    (opskriften er aldrig orange, "-") og ns.notImplemented ("NYI"). Listen
+    bygges helt forfra hver gang. Opskrifterne findes ved navn; gul, grøn og
+    grå skal passe med klientdataene i Data.lua (ellers springes rækken
+    over), og har flere opskrifter samme navn og tal, får de alle kravet.
 #>
 param(
     [string]$SavedVariables = "",
     [string]$WowDir = "C:\Program Files (x86)\World of Warcraft",
-    [string]$Out = (Join-Path (Split-Path $PSScriptRoot -Parent) "TrainerData.lua")
+    [string]$Out = (Join-Path (Split-Path $PSScriptRoot -Parent) "TrainerData.lua"),
+    [string]$Manual = (Join-Path $PSScriptRoot "manual-requirements.csv")
 )
 
 $ErrorActionPreference = "Stop"
@@ -35,7 +43,7 @@ $profNames = @{ 129 = "First Aid"; 164 = "Blacksmithing"; 165 = "Leatherworking"
 
 # --- Opskrifterne i Data.lua (profession, navn, og om kravet er usikkert) ---
 
-$recipes = @{}   # spell -> @{ Prof; Name; Uncertain }
+$recipes = @{}   # spell -> @{ Prof; Name; Uncertain; Yellow; Grey }
 $prof = $null
 foreach ($l in [IO.File]::ReadAllLines((Join-Path $repo "Data.lua"), $utf8)) {
     if ($l -match '^R\[(\d+)\] = \{') { $prof = [int]$Matches[1]; continue }
@@ -44,7 +52,10 @@ foreach ($l in [IO.File]::ReadAllLines((Join-Path $repo "Data.lua"), $utf8)) {
     $name = if ($l -match 'n="((?:[^"\\]|\\.)*)"') { $Matches[1] } else { "spell $id" }
     # Usikkert krav: intet krav (q) eller et krav lånt fra Vanilla (b=true)
     $uncertain = ($l -notmatch ',q=\d+') -or ($l -match 'b=true')
-    $recipes[$id] = @{ Prof = $prof; Name = $name; Uncertain = $uncertain }
+    # Forevers egne gul og grå fra klientdataene (c={gul,grå})
+    $yellow = $null; $grey = $null
+    if ($l -match 'c=\{(\d+),(\d+)\}') { $yellow = [int]$Matches[1]; $grey = [int]$Matches[2] }
+    $recipes[$id] = @{ Prof = $prof; Name = $name; Uncertain = $uncertain; Yellow = $yellow; Grey = $grey }
 }
 if ($recipes.Count -lt 1000) { throw "Fandt kun $($recipes.Count) opskrifter i Data.lua." }
 
@@ -55,9 +66,14 @@ $result = @{}    # spell -> krav
 $npcs = @{}      # npc -> @{ N; Z; X; Y; P; V }
 $builds = @{}
 if (Test-Path -LiteralPath $Out) {
+    # Kun tabellerne ns.trainerReq og ns.trainerNPCs; den manuelle liste
+    # (ns.manualReq osv.) bygges forfra fra CSV-filen
+    $section = $null
     foreach ($l in [IO.File]::ReadAllLines($Out, $utf8)) {
-        if ($l -match '^\s*\[(\d+)\] = (\d+),') { $result[[int]$Matches[1]] = [int]$Matches[2] }
-        elseif ($l -match '^\s*\[(\d+)\] = \{ (.*) \},') {
+        if ($l -match '^ns\.(\w+) = \{') { $section = $Matches[1]; continue }
+        if ($l -match '^\}') { $section = $null; continue }
+        if ($section -eq 'trainerReq' -and $l -match '^\s*\[(\d+)\] = (\d+),') { $result[[int]$Matches[1]] = [int]$Matches[2] }
+        elseif ($section -eq 'trainerNPCs' -and $l -match '^\s*\[(\d+)\] = \{ (.*) \},') {
             $id = [int]$Matches[1]; $f = $Matches[2]
             $npcs[$id] = @{
                 N = if ($f -match '(?<![a-z])n = "((?:[^"\\]|\\.)*)"') { $Matches[1] } else { $null }
@@ -168,6 +184,78 @@ foreach ($kv in $collected.GetEnumerator()) {
     $builds[$kv.Value.Build] = $true
 }
 
+# --- Krav slået op i hånden (tools\manual-requirements.csv) -------------------
+
+$manualReq = @{}   # spell -> krav
+$noOrange = @{}    # spell -> $true (aldrig orange, "-")
+$nyi = @{}         # spell -> $true (ikke implementeret i Forever)
+$manualNotes = New-Object 'System.Collections.Generic.List[string]'
+$manualRows = 0
+$byName = @{}      # navn -> spells
+foreach ($kv in $recipes.GetEnumerator()) {
+    $n = $kv.Value.Name -replace '\\"', '"'
+    if (-not $byName.ContainsKey($n)) { $byName[$n] = New-Object 'System.Collections.Generic.List[int]' }
+    $byName[$n].Add($kv.Key)
+}
+if (Test-Path -LiteralPath $Manual) {
+    $lineNo = 0
+    foreach ($l in [IO.File]::ReadAllLines($Manual, $utf8)) {
+        $lineNo++
+        $l = $l.Trim()
+        if (-not $l -or $l.StartsWith('#') -or $l -match '^recipe\s*,') { continue }
+        $cols = @($l.Split(',') | ForEach-Object { $_.Trim() })
+        $name = $cols[0]
+        $o = if ($cols.Count -gt 1) { $cols[1] } else { "" }
+        $where = "  linje ${lineNo}: $name"
+        if (-not $byName.ContainsKey($name)) { $manualNotes.Add("$where findes ikke i Data.lua (sprunget over)"); continue }
+        $cands = @($byName[$name])
+
+        if ($o -eq 'NYI') {
+            if ($cands.Count -gt 1) { $manualNotes.Add("$where har $($cands.Count) opskrifter med navnet; alle markeres som NYI") }
+            foreach ($s in $cands) { $nyi[$s] = $true }
+            $manualRows++
+            continue
+        }
+
+        # Gul, grøn og grå skal passe med klientdataene (grøn er midten)
+        $nums = @()
+        foreach ($c in $cols[2..([Math]::Max(2, $cols.Count - 1))]) {
+            if ($c -match '^\d+$') { $nums += [int]$c } else { $nums = $null; break }
+        }
+        if (-not $nums -or $nums.Count -ne 3) { $manualNotes.Add("$where skal have gul, grøn og grå som tre tal (sprunget over)"); continue }
+        $match = @($cands | Where-Object {
+            $r = $recipes[$_]
+            $null -ne $r.Yellow -and $r.Yellow -eq $nums[0] -and $r.Grey -eq $nums[2] -and
+                [Math]::Floor(($r.Yellow + $r.Grey) / 2) -eq $nums[1]
+        })
+        if ($match.Count -eq 0) {
+            $ours = @($cands | ForEach-Object { $r = $recipes[$_]
+                if ($null -ne $r.Yellow) { "$_ = $($r.Yellow)/$([Math]::Floor(($r.Yellow + $r.Grey) / 2))/$($r.Grey)" } else { "$_ uden klientdata" } }) -join ", "
+            $manualNotes.Add("$where har $($nums -join '/'), men klientdataene siger $ours (sprunget over)")
+            continue
+        }
+        if ($match.Count -gt 1) { $manualNotes.Add("$where passer med $($match.Count) opskrifter; alle får kravet") }
+
+        if ($o -eq '-') {
+            foreach ($s in $match) { $noOrange[$s] = $true }
+        } elseif ($o -match '^\d+$' -and [int]$o -ge 1 -and [int]$o -le 450) {
+            $req = [int]$o
+            if ($req -gt $nums[0]) { $manualNotes.Add("$where har kravet $req over den gule grænse $($nums[0]); opskriften vises som aldrig orange (?)") }
+            foreach ($s in $match) {
+                $manualReq[$s] = $req
+                if ($result.ContainsKey($s) -and $result[$s] -ne $req) {
+                    $manualNotes.Add("$where har kravet $req, men trænerne siger $($result[$s]); trænerens krav bruges")
+                }
+            }
+        } else {
+            $manualNotes.Add("$where har orange '$o' (skal være et tal, - eller NYI; sprunget over)")
+            continue
+        }
+        $manualRows++
+    }
+}
+$manualSource = "tools/manual-requirements.csv: $($manualReq.Count) requirements, $($noOrange.Count) never orange, $($nyi.Count) not yet implemented"
+
 # --- Skriv TrainerData.lua ----------------------------------------------------
 
 $buildList = @($builds.Keys | Where-Object { $_ -and $_ -ne "?" } | Sort-Object)
@@ -209,17 +297,41 @@ foreach ($id in ($npcs.Keys | Sort-Object { $profNames[$npcs[$_].P] }, { $npcs[$
     W ("    [{0}] = {{ {1} }}," -f $id, ($fields -join ", "))
 }
 W "}"
+
+# Den manuelle liste, grupperet pr. profession og sorteret efter navn
+function Write-SpellTable([string]$var, [hashtable]$table, [string]$comment, [scriptblock]$value) {
+    W ""
+    W "-- $comment"
+    W "ns.$var = {"
+    foreach ($g in ($table.Keys | Group-Object { $recipes[$_].Prof } | Sort-Object { $profNames[[int]$_.Name] })) {
+        W ("    -- " + $profNames[[int]$g.Name])
+        foreach ($spell in ($g.Group | Sort-Object { $recipes[$_].Name }, { $_ })) {
+            W ("    [{0}] = {1}, -- {2}" -f $spell, (& $value $spell), ($recipes[$spell].Name -replace '\\"', '"'))
+        }
+    }
+    W "}"
+}
+W ""
+W "-- Skill levels looked up by hand by the author (tools/manual-requirements.csv)."
+W "-- A requirement collected at a trainer (ns.trainerReq) wins over these."
+W "ns.manualSource = `"$manualSource`""
+Write-SpellTable "manualReq" $manualReq "[spellID] = the skill requirement" { param($s) $manualReq[$s] }
+Write-SpellTable "noOrange" $noOrange "Recipes that are never orange: they start at the yellow level (shown as -)" { param($s) "true" }
+Write-SpellTable "notImplemented" $nyi "Recipes that are not yet implemented in WoW: Forever (NYI)" { param($s) "true" }
 [IO.File]::WriteAllText($Out, $sb.ToString(), $utf8)
 
 # --- Rapport -----------------------------------------------------------------
 
 $uncertain = @($recipes.Keys | Where-Object { $recipes[$_].Uncertain })
 $covered = @($uncertain | Where-Object { $result.ContainsKey($_) })
+$coveredAll = @($uncertain | Where-Object { $result.ContainsKey($_) -or $manualReq.ContainsKey($_) -or $noOrange.ContainsKey($_) -or $nyi.ContainsKey($_) })
 "Read $($files.Count) SavedVariables file(s): $($collected.Count) collected requirements"
 "TrainerData.lua: $before before, $new new, $($changed.Count) changed, $($result.Count) in all"
 "Trainers with a location: $npcsBefore before, $($npcs.Count) now"
 if ($changed.Count) { "Changed:"; $changed }
 if ($skipped.Count) { "Skipped:"; $skipped }
-"Recipes in Data.lua with a missing or Vanilla requirement: $($uncertain.Count), now covered: $($covered.Count)"
+"Manual list: $manualRows rows -> $manualSource"
+if ($manualNotes.Count) { "Manual list notes:"; $manualNotes }
+"Recipes in Data.lua with a missing or Vanilla requirement: $($uncertain.Count), covered by trainers: $($covered.Count), by trainers or the manual list: $($coveredAll.Count)"
 "Source: $source"
 "Wrote $Out"

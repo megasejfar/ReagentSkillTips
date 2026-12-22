@@ -196,3 +196,54 @@ ns.trainerNPCs = {
     [3363] = { n = "Magar", z = "Orgrimmar", x = 63.4, y = 50.2, p = 197 },
     [2855] = { n = "Snang", z = "Orgrimmar", x = 62.7, y = 49.7, p = 197 },
 }
+
+-- Skill levels looked up by hand by the author (tools/manual-requirements.csv).
+-- A requirement collected at a trainer (ns.trainerReq) wins over these.
+ns.manualSource = "tools/manual-requirements.csv: 13 requirements, 8 never orange, 4 not yet implemented"
+
+-- [spellID] = the skill requirement
+ns.manualReq = {
+    -- Alchemy
+    [7836] = 80, -- Blackmouth Oil
+    [1244646] = 110, -- Discolored Healing Potion
+    [7179] = 90, -- Draught of Water Breathing
+    [3177] = 130, -- Elixir of Lesser Defense
+    [3171] = 90, -- Elixir of Wisdom
+    [7837] = 130, -- Fire Oil
+    [1244645] = 55, -- Lesser Discolored Healing Potion
+    [3173] = 120, -- Lesser Mana Potion
+    [3176] = 125, -- Lesser Troll's Blood Elixir
+    [1249631] = 120, -- Magenta Dye
+    [7841] = 100, -- Swim Speed Potion
+    -- Cooking
+    [1229737] = 1, -- Basic Campfire
+    [8604] = 1, -- Herb Baked Egg
+}
+
+-- Recipes that are never orange: they start at the yellow level (shown as -)
+ns.noOrange = {
+    -- Alchemy
+    [1245250] = true, -- Elixir of Minor Force
+    [1245246] = true, -- Minor Arcane Elixir
+    -- Cooking
+    [1270632] = true, -- Critter Cookie
+    [1247741] = true, -- Spinefin Halibut
+    -- First Aid
+    [10841] = true, -- Heavy Mageweave Bandage
+    [18630] = true, -- Heavy Runecloth Bandage
+    [18629] = true, -- Runecloth Bandage
+    -- Mining
+    [22967] = true, -- Smelt Elementium
+}
+
+-- Recipes that are not yet implemented in WoW: Forever (NYI)
+ns.notImplemented = {
+    -- Alchemy
+    [2365] = true, -- Draught of Tongues
+    -- Cooking
+    [1255241] = true, -- Cleansing Stew
+    -- First Aid
+    [30021] = true, -- Crystal Infused Bandage
+    -- Mining
+    [1213638] = true, -- Smelt Obsidian-Infused Thorium Bar
+}

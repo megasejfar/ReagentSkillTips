@@ -4,6 +4,12 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.12.0 – 2026-12-22
+- Skill levels looked up by the author for 25 recipes, mostly Alchemy, Cooking and First Aid. 13 get WoW: Forever's skill requirement, for example Lesser Mana Potion (120), Swim Speed Potion (100) and Magenta Dye (120).
+- New: `-` in the orange column means the recipe is never orange; it starts at the yellow level (for example Runecloth Bandage and Smelt Elementium). The recipe is red until your skill reaches the yellow level.
+- Developer options: "New on this account" now only counts the requirements and trainers that are not built into this version yet, so it starts again from 0 with each new version. `/rst trainer` and `/rst status` show the same numbers.
+- Developer options: a new list "Not yet implemented" at the bottom of the missing requirements shows the recipes that are not in WoW: Forever yet (NYI). They no longer count as missing.
+
 ## 1.11.1 – 2026-12-21
 - When "Show grey recipes" is off, grey recipes are now also hidden when you hold Shift. "+N more (hold Shift)" only counts the recipes Shift shows. `/rst item` in chat still shows all recipes.
 - The recipe data is updated to LibProfessionDB v1.10.4 (no changes to recipes, skill levels or reagents).

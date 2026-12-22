@@ -235,6 +235,24 @@ local function TrainerReq(id)
     return nil
 end
 
+-- Krav, som forfatteren har slået op i hånden (fra 1.12.0; TrainerData.lua,
+-- bygget fra tools/manual-requirements.csv). Trænerens krav vinder.
+local function ManualReq(id)
+    local v = ns and ns.manualReq and ns.manualReq[id]
+    if type(v) == "number" and v > 0 then return v end
+    return nil
+end
+
+-- Opskriften er aldrig orange; den starter ved den gule grænse ("-")
+local function NoOrange(id)
+    return ns and ns.noOrange and ns.noOrange[id] == true or false
+end
+
+-- Opskriften er ikke implementeret i Forever endnu (NYI)
+local function NotImplemented(id)
+    return ns and ns.notImplemented and ns.notImplemented[id] == true or false
+end
+
 local function MakeEntry(profId, id, recipe)
     local name = RecipeName(id, recipe)
 
@@ -255,8 +273,11 @@ local function MakeEntry(profId, id, recipe)
     local borrowed = req ~= nil and recipe.b == true
     -- Kravet set hos en træner i Forever går forud for bibliotekets
     -- (som ofte mangler eller er lånt fra Vanilla). Orange er kravet.
+    -- Derefter krav slået op i hånden, og opskrifter, der aldrig er orange.
     local trainer = TrainerReq(id)
-    local known = trainer
+    local manual = not trainer and ManualReq(id) or nil
+    local known = trainer or manual
+    local noOrange = not known and NoOrange(id)
 
     -- I Forever er den grønne grænse altid midten mellem gul og grå
     -- (bekræftet med Bolt of Silk Cloth og Heavy Silk Bandage). Bibliotekets
@@ -281,6 +302,9 @@ local function MakeEntry(profId, id, recipe)
         end
         if known then
             orange, req, borrowed, dropped, placeholder = known, known, false, false, false
+        elseif noOrange then
+            -- Aldrig orange: kan læres ved den gule grænse (rød indtil da)
+            orange, req, borrowed, dropped, placeholder = nil, yellow, false, false, false
         end
         -- Ligger kravet over den gule grænse, er opskriften aldrig orange
         if orange and orange > yellow then orange = nil end
@@ -319,6 +343,9 @@ local function MakeEntry(profId, id, recipe)
             orange, req, borrowed, dropped, placeholder = known, known, false, false, false
             if yellow and orange > yellow then orange = nil end
             tiers[1] = orange
+        elseif noOrange then
+            orange, req, borrowed, dropped, placeholder = nil, yellow, false, false, false
+            tiers[1] = nil
         end
     end
 
@@ -334,6 +361,9 @@ local function MakeEntry(profId, id, recipe)
         placeholder = placeholder,
         dropped     = dropped,
         fromTrainer = trainer ~= nil,        -- kravet er Forevers eget (set hos en træner)
+        fromManual  = manual ~= nil,         -- kravet er slået op i hånden
+        noOrange    = noOrange and true or false, -- aldrig orange (vises som "-")
+        nyi         = NotImplemented(id),    -- ikke implementeret i Forever endnu
     }
 end
 
@@ -474,12 +504,15 @@ end
 
 -- Opskrifter uden Forevers eget krav (ukendt eller lånt fra Vanilla), pr.
 -- profession og sorteret efter skill. Bruges af /rst trainer og
--- oversigten under Developer options.
+-- oversigten under Developer options. Opskrifter med et krav slået op i
+-- hånden, som aldrig er orange ("-") eller ikke er implementeret (NYI),
+-- mangler ikke noget.
 local function MissingByProfession()
     local byProf = {}
     if not EnsureIndex() then return byProf end
     for _, e in ipairs(allEntries) do
-        if not e.fromTrainer and not e.confirmed and (not e.learnReq or e.starred) then
+        if not e.fromTrainer and not e.fromManual and not e.noOrange and not e.nyi and not e.confirmed
+            and (not e.learnReq or e.starred) then
             local list = byProf[e.profId]
             if not list then list = {}; byProf[e.profId] = list end
             list[#list + 1] = e
@@ -493,6 +526,40 @@ local function MissingByProfession()
         end)
     end
     return byProf
+end
+
+-- Opskrifter, der ikke er implementeret i Forever endnu (NYI), sorteret
+-- efter profession og navn. Vises under Developer options.
+local function NotImplementedList()
+    local list = {}
+    if not EnsureIndex() then return list end
+    for _, e in ipairs(allEntries) do
+        if e.nyi then list[#list + 1] = e end
+    end
+    table.sort(list, function(a, b)
+        if a.profId ~= b.profId then return ProfName(a.profId) < ProfName(b.profId) end
+        return a.name < b.name
+    end)
+    return list
+end
+
+-- Krav og trænere, der er samlet op på kontoen, men ikke er bygget ind i
+-- denne version (TrainerData.lua) endnu. Tallet starter forfra, når en ny
+-- version har dem med.
+local function NewCollected()
+    local reqs, npcs = 0, 0
+    local built = ns and ns.trainerReq or {}
+    local manual = ns and ns.manualReq or {}
+    for id, t in pairs(ADB.trainerReq) do
+        if type(t) == "table" and type(t.r) == "number" and built[id] ~= t.r and manual[id] ~= t.r then
+            reqs = reqs + 1
+        end
+    end
+    local builtNpcs = ns and ns.trainerNPCs or {}
+    for id, npc in pairs(ADB.trainerNPCs) do
+        if type(npc) == "table" and not builtNpcs[id] then npcs = npcs + 1 end
+    end
+    return reqs, npcs
 end
 
 ------------------------------------------------------------------------
@@ -566,10 +633,18 @@ end
 
 -- De fire skill-tal som almindelig tekst (chatten, /rst item og
 -- tooltippen i oversigten under Developer options)
+-- Det orange tal: kravet, "-" hvis opskriften aldrig er orange (den starter
+-- ved den gule grænse), eller "?" hvis det ikke kendes
+local function OrangeText(e)
+    if e.orange then return tostring(e.orange) end
+    if e.noOrange then return "-" end
+    return "?"
+end
+
 local function TierText(e)
     local t = e.tiers
     if not t then return "|cff808080?|r" end
-    local o = e.orange and tostring(e.orange) or "?"
+    local o = OrangeText(e)
     local y = e.yellow and tostring(e.yellow) or "?"
     if e.starred then o = o .. "*" end
     return string.format("|cff%s%s|r  |cff%s%s|r  |cff%s%d|r  |cff%s%d|r",
@@ -654,7 +729,7 @@ local function PlaceTierCells(tooltip, right, e, row)
     if not m then return false end
     local t = e.tiers
     local cells = {
-        { e.orange and tostring(e.orange) or "?", COLOR.orange },
+        { OrangeText(e), COLOR.orange },
         { e.yellow and tostring(e.yellow) or "?", COLOR.yellow },
         { tostring(t[3]), COLOR.green },
         { tostring(t[4]), COLOR.grey },
@@ -1866,6 +1941,19 @@ local function ShowMissingRecipeTip(owner, e)
     tip:Show()
 end
 
+-- Mouseover på en opskrift i listen "Not yet implemented"
+local function ShowNyiRecipeTip(owner, e)
+    local tip = GameTooltip
+    tip:SetOwner(owner, "ANCHOR_RIGHT")
+    tip:SetText(e.name, 1, 1, 1)
+    tip:AddLine(IconString(e.profId, 14) .. " " .. ProfName(e.profId) .. ": not yet implemented in WoW: Forever", 1, 0.82, 0)
+    if e.tiers then tip:AddLine("Skill levels in the data: " .. TierText(e), 0.8, 0.8, 0.8) end
+    tip:AddLine("Marked by hand (tools/manual-requirements.csv).", 0.6, 0.6, 0.6, true)
+    tip:AddLine(" ")
+    tip:AddLine("Click to copy the Wowhead link.", 0.25, 0.75, 0.25, true)
+    tip:Show()
+end
+
 -- Lille vindue med Wowhead-linket markeret, så det kan kopieres (Ctrl+C)
 local function ShowCopyLink(e)
     if not StaticPopupDialogs or not StaticPopup_Show then return end
@@ -2610,9 +2698,9 @@ local function BuildSettingsContent(holder, opts)
         y = Header(page, y, "Developer options")
         card = NewCard(page, y)
         SwitchRow(card, "collectTrainer")
-        local row = AddRow(card, "Saved on this account",
-            "Skill requirements saved at trainers on this account (all characters). Keep \"Unavailable\" ticked in the trainer's filter. They are saved in WTF\\Account\\<account>\\SavedVariables\\ReagentSkillTips.lua. Send that file to the author to have them built into the addon.")
-        local count = Text(row, 12, C.text)
+        local row = AddRow(card, "New on this account",
+            "Skill requirements and trainers saved at trainers on this account (all characters) that are not built into this version yet. The number starts again from 0 when a new version includes them. Keep \"Unavailable\" ticked in the trainer's filter. They are saved in WTF\\Account\\<account>\\SavedVariables\\ReagentSkillTips.lua. Send that file to the author to have them built into the addon.")
+        local count = Text(row, 11, C.text)
         count:SetPoint("RIGHT", 0, 0)
         ctl.trainerCount = count
         y = EndCard(card, y)
@@ -2779,7 +2867,7 @@ local function BuildSettingsContent(holder, opts)
         r.label:SetJustifyH("LEFT")
         if r.label.SetWordWrap then r.label:SetWordWrap(false) end
         r:SetScript("OnClick", function(self)
-            if self.kind == "prof" then
+            if self.kind == "prof" or self.kind == "nyigroup" then
                 ctl.missExpanded[self.profId] = not ctl.missExpanded[self.profId]
                 ctl:RebuildMissing()
             elseif self.entry then
@@ -2789,6 +2877,14 @@ local function BuildSettingsContent(holder, opts)
         r:SetScript("OnEnter", function(self)
             if self.kind == "recipe" and self.entry then
                 ShowMissingRecipeTip(self, self.entry)
+            elseif self.kind == "nyi" and self.entry then
+                ShowNyiRecipeTip(self, self.entry)
+            elseif self.kind == "nyigroup" then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText("Not yet implemented", 1, 1, 1)
+                GameTooltip:AddLine("Recipes in the data that are not in WoW: Forever yet (NYI). They are not counted as missing.", 0.8, 0.8, 0.8, true)
+                GameTooltip:AddLine("Click to show or hide the recipes.", 0.8, 0.8, 0.8, true)
+                GameTooltip:Show()
             elseif self.kind == "prof" then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText(ProfName(self.profId), 1, 1, 1)
@@ -2859,8 +2955,46 @@ local function BuildSettingsContent(holder, opts)
                 end
             end
         end
+
+        -- "Not yet implemented" (NYI) sidst i listen, også en linje, der
+        -- kan foldes ud
+        local nyi = NotImplementedList()
+        if #nyi > 0 then
+            if total == 0 then y = y + 24 end   -- plads til teksten om, at intet mangler
+            i = i + 1
+            local r = MissRow(i)
+            r.kind, r.profId, r.entry = "nyigroup", "nyi", nil
+            r.sign:SetText(self.missExpanded.nyi and "-" or "+")
+            r.sign:Show()
+            r.icon:SetTexture(UNKNOWN_ICON)
+            r.icon:Show()
+            r.label:ClearAllPoints()
+            r.label:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+            r.label:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
+            r.label:SetTextColor(C.text[1], C.text[2], C.text[3])
+            r.label:SetText("Not yet implemented")
+            r.right:SetText(#nyi == 1 and "1 recipe" or (#nyi .. " recipes"))
+            Place(r, 20)
+            if self.missExpanded.nyi then
+                for _, e in ipairs(nyi) do
+                    i = i + 1
+                    local rr = MissRow(i)
+                    rr.kind, rr.profId, rr.entry = "nyi", e.profId, e
+                    rr.sign:Hide()
+                    rr.icon:Hide()
+                    rr.label:ClearAllPoints()
+                    rr.label:SetPoint("LEFT", 36, 0)
+                    rr.label:SetPoint("RIGHT", rr.right, "LEFT", -6, 0)
+                    rr.label:SetTextColor(C.nav[1], C.nav[2], C.nav[3])
+                    rr.label:SetText(IconString(e.profId, 12) .. " " .. e.name)
+                    rr.right:SetText("NYI")
+                    Place(rr, 17)
+                end
+            end
+        end
+
         for j = i + 1, #self.missRows do self.missRows[j]:Hide() end
-        if total == 0 then self.missEmpty:Show(); y = 24 else self.missEmpty:Hide() end
+        if total == 0 then self.missEmpty:Show(); if #nyi == 0 then y = 24 end else self.missEmpty:Hide() end
 
         self.missChild:SetHeight(math.max(1, y))
         local max = math.max(0, y - self.missScroll:GetHeight())
@@ -3035,12 +3169,11 @@ local function BuildSettingsContent(holder, opts)
             s.valueText:SetText(v[s.key] .. s.suffix)
         end
 
-        -- Developer options: antal krav, der er gemt hos trænere på kontoen
-        local saved = 0
-        for _, t in pairs(ADB.trainerReq) do
-            if type(t) == "table" then saved = saved + 1 end
-        end
-        self.trainerCount:SetText(tostring(saved))
+        -- Developer options: krav og trænere fra kontoen, der ikke er bygget
+        -- ind i denne version endnu
+        local newReqs, newNpcs = NewCollected()
+        self.trainerCount:SetText(string.format("%d %s, %d %s", newReqs, newReqs == 1 and "requirement" or "requirements",
+            newNpcs, newNpcs == 1 and "trainer" or "trainers"))
 
         if self.pages.developer:IsShown() then self:RebuildMissing() end
 
@@ -3377,8 +3510,10 @@ local function Status()
     for _ in pairs(ns and ns.vendorPrices or {}) do vendorItems = vendorItems + 1 end
     Print("vendor price data: " .. tostring(ns and ns.vendorSource or "NOT loaded"))
     local collected, builtIn = TrainerCounts()
-    Print(string.format("trainer requirements: %d saved on this account, %d built in (%s)",
-        collected, builtIn, tostring(ns and ns.trainerSource or "TrainerData.lua NOT loaded")))
+    local newReqs, newNpcs = NewCollected()
+    Print(string.format("trainer requirements: %d saved on this account (%d requirements and %d trainers not built in yet), %d built in (%s)",
+        collected, newReqs, newNpcs, builtIn, tostring(ns and ns.trainerSource or "TrainerData.lua NOT loaded")))
+    if ns and ns.manualSource then Print("looked up by hand: " .. ns.manualSource) end
     if AuctionatorAPI() then
         Print("Auctionator: found, prices " .. (S.showPrices and "shown" or "hidden"))
     else
@@ -3501,7 +3636,11 @@ SlashHandler = function(msg)
             .. (AuctionatorAPI() and "" or " (Auctionator is not installed, so no prices are shown)"))
     elseif cmd == "trainer" or cmd == "trainers" then
         local collected, builtIn, byProf = TrainerCounts()
+        local newReqs, newNpcs = NewCollected()
         Print(string.format("skill requirements from trainers: %d saved on this account, %d built in.", collected, builtIn))
+        print(string.format("  New on this account (not built into this version yet): %d requirements, %d trainers.", newReqs, newNpcs))
+        local nyi = NotImplementedList()
+        if #nyi > 0 then print(string.format("  Not yet implemented in WoW: Forever (NYI): %d recipes.", #nyi)) end
         if ADB.collectTrainer then
             print("  Collecting is on: open a profession trainer to save its requirements (keep \"Unavailable\" ticked in the trainer's filter).")
         else

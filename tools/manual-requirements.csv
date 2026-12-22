@@ -1,0 +1,36 @@
+# Skill levels looked up by hand by the author (Fenthras) for WoW: Forever.
+# tools/build-trainer-data.ps1 builds this list into TrainerData.lua.
+#
+# recipe = the English recipe name, as in Data.lua.
+# orange = the skill requirement, "-" when the recipe is never orange (it
+#          starts at the yellow level), or "NYI" when the recipe is not yet
+#          implemented in WoW: Forever (then the other columns are empty).
+# yellow, green, grey = checked against WoW: Forever's client data; a row
+#          that does not match is reported and skipped.
+# Lines starting with # are comments.
+recipe,orange,yellow,green,grey
+Smelt Elementium,-,310,315,320
+Smelt Obsidian-Infused Thorium Bar,NYI
+Heavy Mageweave Bandage,-,240,270,300
+Runecloth Bandage,-,260,290,320
+Heavy Runecloth Bandage,-,290,320,350
+Crystal Infused Bandage,NYI
+Basic Campfire,1,1,3,5
+Cleansing Stew,NYI
+Herb Baked Egg,1,45,65,85
+Critter Cookie,-,80,82,85
+Spinefin Halibut,-,210,215,220
+Elixir of Minor Force,-,10,12,15
+Minor Arcane Elixir,-,10,12,15
+Blackmouth Oil,80,80,90,100
+Lesser Discolored Healing Potion,55,85,105,125
+Draught of Water Breathing,90,120,140,160
+Elixir of Wisdom,90,120,140,160
+Draught of Tongues,NYI
+Swim Speed Potion,100,130,150,170
+Lesser Mana Potion,120,145,165,185
+Lesser Troll's Blood Elixir,125,150,170,190
+Elixir of Lesser Defense,130,155,175,195
+Fire Oil,130,150,160,170
+Magenta Dye,120,130,142,155
+Discolored Healing Potion,110,135,155,175
