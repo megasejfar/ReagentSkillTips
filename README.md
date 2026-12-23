@@ -76,11 +76,11 @@ Changes are saved when you click **Save**. **Reset to defaults** sets everything
 
 ## About the skill levels
 
-The yellow and grey levels come from WoW: Forever's own client data, and the green level is halfway between them (in Forever it always is). The orange level (the skill requirement) comes from LibProfessionDB. If the requirement is above the Forever yellow level, the recipe is never orange and the orange level shows `?` (the recipe is still red until you can learn it). A requirement borrowed from Vanilla that is above the yellow level is ignored. For the few recipes without Forever client data, the LibProfessionDB levels are corrected with the same rule.
+The yellow and grey levels come from WoW: Forever's own client data, and the green level is halfway between them (in Forever it always is). The orange level (the skill requirement) comes from LibProfessionDB. If the requirement is above the Forever yellow level, the recipe is never orange and the orange level shows `-` (the recipe is still red until you can learn it). A requirement borrowed from Vanilla that is above the yellow level is ignored. For the few recipes without Forever client data, the LibProfessionDB levels are corrected with the same rule.
 
 - `*` after the first number: the skill requirement is borrowed (from Vanilla, or from an older recipe with the same name and skill levels that WoW: Forever has re-released under a new ID) and not yet confirmed for Forever.
 - `?`: that level is not known for Forever yet.
-- `-` in the orange column: the recipe is never orange; it starts at the yellow level (it is red until your skill reaches it).
+- `-` in the orange column: the recipe is never orange; it is already yellow or higher when you can learn it (it is red until then).
 
 The skill a trainer requires for a recipe is not in WoW: Forever's client data (it is on the server). The addon can read the requirements in the trainer window and save them for your account, so those recipes get WoW: Forever's own requirement instead of `?` or `*`. This is off by default: turn on **Collect skill requirements at trainers** under **Developer options** (the small "Developer" text at the bottom left of the settings window). Keep "Unavailable" ticked in the trainer's filter to include recipes you cannot learn yet. `/rst trainer` shows how many are saved and what is still missing.
 

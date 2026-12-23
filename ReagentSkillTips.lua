@@ -243,7 +243,8 @@ local function ManualReq(id)
     return nil
 end
 
--- Opskriften er aldrig orange; den starter ved den gule grænse ("-")
+-- Opskriften er aldrig orange; den starter ved den gule grænse ("-").
+-- MakeEntry sætter det også, når et kendt krav ligger over den gule grænse.
 local function NoOrange(id)
     return ns and ns.noOrange and ns.noOrange[id] == true or false
 end
@@ -307,7 +308,12 @@ local function MakeEntry(profId, id, recipe)
             orange, req, borrowed, dropped, placeholder = nil, yellow, false, false, false
         end
         -- Ligger kravet over den gule grænse, er opskriften aldrig orange
-        if orange and orange > yellow then orange = nil end
+        -- ("-"). Er kravet ukendt, og er det kun bibliotekets orange tal,
+        -- der ligger over gul, vides det ikke ("?").
+        if orange and orange > yellow then
+            orange = nil
+            if req and req > yellow then noOrange = true end
+        end
         tiers = { orange, yellow, green, grey }
     elseif lib then
         -- Uden Forevers egne tal: bibliotekets tal rettet efter Forevers regler
@@ -341,7 +347,7 @@ local function MakeEntry(profId, id, recipe)
         end
         if known then
             orange, req, borrowed, dropped, placeholder = known, known, false, false, false
-            if yellow and orange > yellow then orange = nil end
+            if yellow and orange > yellow then orange, noOrange = nil, true end
             tiers[1] = orange
         elseif noOrange then
             orange, req, borrowed, dropped, placeholder = nil, yellow, false, false, false
@@ -633,8 +639,8 @@ end
 
 -- De fire skill-tal som almindelig tekst (chatten, /rst item og
 -- tooltippen i oversigten under Developer options)
--- Det orange tal: kravet, "-" hvis opskriften aldrig er orange (den starter
--- ved den gule grænse), eller "?" hvis det ikke kendes
+-- Det orange tal: kravet, "-" hvis opskriften aldrig er orange (den er gul
+-- eller højere, når den kan læres), eller "?" hvis det ikke kendes
 local function OrangeText(e)
     if e.orange then return tostring(e.orange) end
     if e.noOrange then return "-" end

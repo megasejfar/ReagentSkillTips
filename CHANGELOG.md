@@ -4,6 +4,10 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.12.1 – 2026-12-23
+- 21 recipes with a known skill requirement above their yellow level now show `-` instead of `?` in the orange column, because they are never orange (for example Smelt Tin, Goblin Jumper Cables and Nightfall). They are still red until you can learn them. `?` now only means that the level is not known.
+- The data is checked against WoW: Forever 1.60.1.71619: no recipes, reagents, skill levels, class spells or vendor prices changed.
+
 ## 1.12.0 – 2026-12-22
 - Skill levels looked up by the author for 25 recipes, mostly Alchemy, Cooking and First Aid. 13 get WoW: Forever's skill requirement, for example Lesser Mana Potion (120), Swim Speed Potion (100) and Magenta Dye (120).
 - New: `-` in the orange column means the recipe is never orange; it starts at the yellow level (for example Runecloth Bandage and Smelt Elementium). The recipe is red until your skill reaches the yellow level.

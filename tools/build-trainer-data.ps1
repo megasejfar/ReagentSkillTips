@@ -240,7 +240,7 @@ if (Test-Path -LiteralPath $Manual) {
             foreach ($s in $match) { $noOrange[$s] = $true }
         } elseif ($o -match '^\d+$' -and [int]$o -ge 1 -and [int]$o -le 450) {
             $req = [int]$o
-            if ($req -gt $nums[0]) { $manualNotes.Add("$where har kravet $req over den gule grænse $($nums[0]); opskriften vises som aldrig orange (?)") }
+            if ($req -gt $nums[0]) { $manualNotes.Add("$where har kravet $req over den gule grænse $($nums[0]); opskriften vises som aldrig orange (-)") }
             foreach ($s in $match) {
                 $manualReq[$s] = $req
                 if ($result.ContainsKey($s) -and $result[$s] -ne $req) {
