@@ -369,7 +369,9 @@ local function MakeEntry(profId, id, recipe)
         fromTrainer = trainer ~= nil,        -- kravet er Forevers eget (set hos en træner)
         fromManual  = manual ~= nil,         -- kravet er slået op i hånden
         noOrange    = noOrange and true or false, -- aldrig orange (vises som "-")
-        nyi         = NotImplemented(id),    -- ikke implementeret i Forever endnu
+        -- Ikke implementeret i Forever endnu (vises ikke i tooltips). Lærer en
+        -- træner den fra sig, er den implementeret alligevel.
+        nyi         = trainer == nil and NotImplemented(id),
     }
 end
 
@@ -449,7 +451,11 @@ local function BuildIndex()
             local same = byName[entry.name]
             if not same then same = {}; byName[entry.name] = same end
             same[#same + 1] = id
-            for itemID, count in pairs(recipe.r or {}) do
+            -- Opskrifter, der ikke er implementeret (NYI), vises ikke i
+            -- tooltips, hverken under "Reagent for" eller "Crafted with". De
+            -- står kun i entries (listen under Developer options).
+            local shown = not entry.nyi
+            for itemID, count in pairs(shown and recipe.r or {}) do
                 local uses = newIndex[itemID]
                 if not uses then
                     uses = {}
@@ -460,7 +466,7 @@ local function BuildIndex()
                 profs[profId] = true
             end
             -- Det item, opskriften laver ("Crafted with")
-            if type(recipe.p) == "number" and type(recipe.r) == "table" and next(recipe.r) then
+            if shown and type(recipe.p) == "number" and type(recipe.r) == "table" and next(recipe.r) then
                 local made = newProducts[recipe.p]
                 if not made then
                     made = {}

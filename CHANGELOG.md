@@ -4,6 +4,11 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.12.2 – 2026-12-24
+- Recipes that are not yet implemented in WoW: Forever (NYI) are no longer shown in tooltips. They are still listed under Developer options.
+- Skill levels looked up by the author for 28 more Alchemy recipes. 19 skill requirements are now confirmed for WoW: Forever, so they no longer show `*` or `?` (for example Mana Potion 160, Greater Mana Potion 205 and Viridian Dye 215). Revealing Draught is never orange (`-`), and 8 elixirs and flasks are not yet implemented.
+- 18 more skill requirements (Cooking and First Aid) and 3 more trainers collected in WoW: Forever. They confirm the numbers the addon already used. Basic Campfire is learned at 20, so it shows `-` in the orange column.
+
 ## 1.12.1 – 2026-12-23
 - 21 recipes with a known skill requirement above their yellow level now show `-` instead of `?` in the orange column, because they are never orange (for example Smelt Tin, Goblin Jumper Cables and Nightfall). They are still red until you can learn them. `?` now only means that the level is not known.
 - The data is checked against WoW: Forever 1.60.1.71619: no recipes, reagents, skill levels, class spells or vendor prices changed.

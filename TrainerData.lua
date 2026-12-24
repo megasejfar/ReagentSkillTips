@@ -8,7 +8,7 @@
 -- client data does not have these (they are on the server).
 
 local _, ns = ...
-ns.trainerSource = "Collected at WoW: Forever trainers, builds 1.60.1.71346, 1.60.1.71427, 1.60.1.71542; 154 recipes"
+ns.trainerSource = "Collected at WoW: Forever trainers, builds 1.60.1.71346, 1.60.1.71427, 1.60.1.71542, 1.60.1.71619; 172 recipes"
 ns.trainerReq = {
     -- Alchemy
     [1249630] = 40, -- Cerulean Dye
@@ -42,6 +42,15 @@ ns.trainerReq = {
     [1230171] = 20, -- Sharpening Wheel
     [1252230] = 35, -- Strange Copper Boots
     [3294] = 45, -- Thick War Axe
+    -- Cooking
+    [1229737] = 20, -- Basic Campfire
+    [6499] = 50, -- Boiled Clams
+    [2541] = 50, -- Coyote Steak
+    [2544] = 75, -- Crab Cake
+    [2546] = 80, -- Dry Pork Ribs
+    [6500] = 125, -- Goblin Deviled Clams
+    [2539] = 10, -- Spiced Wolf Meat
+    [21175] = 200, -- Spider Sausage
     -- Enchanting
     [13529] = 145, -- Enchant 2H Weapon - Lesser Impact
     [7745] = 100, -- Enchant 2H Weapon - Minor Impact
@@ -83,7 +92,17 @@ ns.trainerReq = {
     [3925] = 50, -- Rough Boomstick
     [3923] = 30, -- Rough Copper Bomb
     -- First Aid
+    [7934] = 80, -- Anti-Venom
+    [1230117] = 20, -- First Aid Kit
+    [1244433] = 110, -- Healing Potion
+    [3276] = 40, -- Heavy Linen Bandage
+    [3278] = 115, -- Heavy Wool Bandage
+    [1244432] = 55, -- Lesser Healing Potion
+    [1244431] = 1, -- Minor Healing Potion
     [7928] = 150, -- Silk Bandage
+    [1259342] = 90, -- Simple Poultice
+    [3277] = 80, -- Wool Bandage
+    [1259347] = 120, -- Woolen Tourniquet
     -- Leatherworking
     [1255146] = 35, -- Black Whelp Slippers
     [1229432] = 20, -- Camp Tent
@@ -176,15 +195,18 @@ ns.trainerReq = {
 
 -- Trainers that players have visited: name, zone, position (0-100) and profession
 ns.trainerNPCs = {
+    [2132] = { n = "Carolai Anise", z = "Tirisfal Glades", x = 59.5, y = 52.2, p = 171 },
     [11044] = { n = "Doctor Martin Felben", z = "Undercity", x = 46.7, y = 73.5, p = 171 },
     [11047] = { n = "Kray", z = "Thunder Bluff", x = 47.0, y = 34.4, p = 171 },
     [11046] = { n = "Whuut", z = "Orgrimmar", x = 56.1, y = 33.0, p = 171 },
-    [4605] = { n = "Basil Frye", z = "Undercity", x = 60.1, y = 28.8, p = 164 },
+    [4605] = { n = "Basil Frye", z = "Undercity", x = 59.9, y = 28.9, p = 164 },
     [10266] = { n = "Ug'thok", z = "Orgrimmar", x = 80.6, y = 23.4, p = 164 },
+    [265944] = { n = "William Pickman", z = "Tirisfal Glades", x = 61.8, y = 51.6, p = 185 },
     [3345] = { n = "Godan", z = "Orgrimmar", x = 53.8, y = 38.3, p = 333 },
     [4586] = { n = "Graham Van Talen", z = "Undercity", x = 75.5, y = 72.5, p = 202 },
     [2857] = { n = "Thund", z = "Orgrimmar", x = 76.0, y = 24.5, p = 202 },
-    [4591] = { n = "Mary Edras", z = "Undercity", x = 73.6, y = 55.5, p = 129 },
+    [4591] = { n = "Mary Edras", z = "Undercity", x = 73.3, y = 55.8, p = 129 },
+    [5759] = { n = "Nurse Neela", z = "Tirisfal Glades", x = 61.8, y = 52.7, p = 129 },
     [223] = { n = "Dan Golthas", z = "Undercity", x = 70.7, y = 59.0, p = 165 },
     [5811] = { n = "Kamari", z = "Orgrimmar", x = 63.2, y = 45.0, p = 165 },
     [3549] = { n = "Shelene Rhobart", z = "Tirisfal Glades", x = 65.4, y = 60.1, p = 165 },
@@ -199,22 +221,41 @@ ns.trainerNPCs = {
 
 -- Skill levels looked up by hand by the author (tools/manual-requirements.csv).
 -- A requirement collected at a trainer (ns.trainerReq) wins over these.
-ns.manualSource = "tools/manual-requirements.csv: 13 requirements, 8 never orange, 4 not yet implemented"
+ns.manualSource = "tools/manual-requirements.csv: 32 requirements, 9 never orange, 12 not yet implemented"
 
 -- [spellID] = the skill requirement
 ns.manualReq = {
     -- Alchemy
+    [11461] = 235, -- Arcane Elixir
     [7836] = 80, -- Blackmouth Oil
+    [12609] = 200, -- Catseye Draught
     [1244646] = 110, -- Discolored Healing Potion
+    [11478] = 250, -- Draught of Detect Demon
+    [11460] = 230, -- Draught of Detect Undead
+    [22808] = 215, -- Draught of Greater Water Breathing
     [7179] = 90, -- Draught of Water Breathing
+    [15833] = 230, -- Dreamless Sleep Potion
+    [11449] = 185, -- Elixir of Agility
+    [11450] = 195, -- Elixir of Defense
+    [7845] = 140, -- Elixir of Fire Power
+    [11467] = 240, -- Elixir of Greater Agility
+    [11465] = 235, -- Elixir of Greater Intellect
     [3177] = 130, -- Elixir of Lesser Defense
     [3171] = 90, -- Elixir of Wisdom
     [7837] = 130, -- Fire Oil
+    [1244647] = 155, -- Greater Discolored Healing Potion
+    [11448] = 205, -- Greater Mana Potion
     [1244645] = 55, -- Lesser Discolored Healing Potion
+    [3448] = 165, -- Lesser Invisibility Potion
     [3173] = 120, -- Lesser Mana Potion
     [3176] = 125, -- Lesser Troll's Blood Elixir
     [1249631] = 120, -- Magenta Dye
+    [3452] = 160, -- Mana Potion
+    [11451] = 205, -- Oil of Immolation
+    [17551] = 250, -- Stonescale Oil
+    [1244648] = 215, -- Superior Discolored Healing Potion
     [7841] = 100, -- Swim Speed Potion
+    [1249632] = 215, -- Viridian Dye
     -- Cooking
     [1229737] = 1, -- Basic Campfire
     [8604] = 1, -- Herb Baked Egg
@@ -225,6 +266,7 @@ ns.noOrange = {
     -- Alchemy
     [1245250] = true, -- Elixir of Minor Force
     [1245246] = true, -- Minor Arcane Elixir
+    [1250775] = true, -- Revealing Draught
     -- Cooking
     [1270632] = true, -- Critter Cookie
     [1247741] = true, -- Spinefin Halibut
@@ -240,6 +282,14 @@ ns.noOrange = {
 ns.notImplemented = {
     -- Alchemy
     [2365] = true, -- Draught of Tongues
+    [1213571] = true, -- Elixir of Alacrity
+    [1213559] = true, -- Elixir of the Honey Badger
+    [1213565] = true, -- Elixir of the Ironside
+    [1213563] = true, -- Elixir of the Mage-Lord
+    [1213546] = true, -- Flask of Ancient Knowledge
+    [1213552] = true, -- Flask of Madness
+    [1213548] = true, -- Flask of the Old Gods
+    [1213544] = true, -- Flask of Unyielding Sorrow
     -- Cooking
     [1255241] = true, -- Cleansing Stew
     -- First Aid
