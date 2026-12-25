@@ -4,12 +4,12 @@
 # recipe = the English recipe name, as in Data.lua.
 # orange = the skill requirement, "-" when the recipe is never orange (it
 #          starts at the yellow level), or "NYI" when the recipe is not yet
-#          implemented in WoW: Forever (then the other columns are empty).
+#          implemented in WoW: Forever. The other columns can then be empty;
+#          with levels, only the recipe that matches them is marked.
 # yellow, green, grey = checked against WoW: Forever's client data; a row
 #          that does not match is reported and skipped.
 # Lines starting with # are comments.
 recipe,orange,yellow,green,grey
-Smelt Elementium,-,310,315,320
 Smelt Obsidian-Infused Thorium Bar,NYI
 Heavy Mageweave Bandage,-,240,270,300
 Runecloth Bandage,-,260,290,320
@@ -62,3 +62,75 @@ Flask of Ancient Knowledge,NYI
 Flask of Madness,NYI
 Flask of Unyielding Sorrow,NYI
 Flask of the Old Gods,NYI
+Copper Rod,-,10,12,15
+Bronze Mace,85,115,130,145
+Silver Skeleton Key,75,75,85,95
+Ironforge Chain,NYI
+Silver Rod,75,80,82,85
+Bronze Axe,90,120,135,150
+Heavy Copper Broadsword,70,110,130,150
+Runed Copper Bracers,65,90,102,115
+Bronze Shortsword,95,125,140,155
+Rough Bronze Boots,70,100,115,130
+Rough Bronze Leggings,80,120,135,150
+Big Bronze Knife,80,110,125,140
+Blackfathom Sharpening Stone,NYI
+Heavy Grinding Stone,100,100,112,125
+Heavy Sharpening Stone,100,100,107,115
+Heavy Weightstone,100,100,107,115
+Rough Bronze Cuirass,80,120,135,150
+Pearl-handled Dagger,85,115,130,145
+Rough Bronze Shoulders,85,115,130,145
+Rough Bronze Bracers,NYI
+Patterned Bronze Bracers,95,125,140,155
+Bronze Warhammer,100,155,170,185
+Golden Skeleton Key,125,125,135,145
+Iron Buckle,125,125,127,130
+Bronze Greatsword,105,135,150,165
+Golden Rod,125,130,132,135
+Heavy Bronze Mace,105,135,150,165
+Silvered Bronze Boots,105,135,150,165
+Silvered Bronze Gauntlets,110,140,155,170
+Dust to Motes,-,10,12,15
+Novice's Practice Wand,-,10,12,15
+Enchant Bracer - Inferior Stamina,1,20,22,25
+Enchant Bracer - Minor Deflect,1,80,100,120
+Blackfathom Mana Oil,-,100,110,120
+Enchant Chest - Superior Intellect,230,250,270,290
+Enchant Shield - Greater Spirit,230,250,270,290
+Enchant Boots - Agility,235,255,275,295
+Enchant 2H Weapon - Greater Impact,240,260,280,300
+Enchant Bracer - Greater Strength,240,260,280,300
+Enchant Chest - Stats,245,265,285,305
+Enchant Weapon - Greater Striking,245,265,285,305
+Enchant Gloves - Minor Haste,250,270,290,310
+Enchanted Leather,250,250,255,260
+Enchanted Thorium,250,250,255,260
+Enchant Bracer - Agility,190,225,245,265
+Enchanted Repellent,300,320,340,360
+Scroll: Wrath of the Swarm,300,320,340,360
+# Marked as not yet implemented by the author because no orange level is known
+# (?/320/340/360). The levels are kept, so the rows can be used again later.
+Enchant Bracer - Agility,NYI,320,340,360
+Enchant Bracer - Spell Power,NYI,320,340,360
+Enchant Chest - Living Stats,NYI,320,340,360
+Enchanted Mushroom,NYI,320,340,360
+Enchanted Prayer Tome,NYI,320,340,360
+Enchanted Stopwatch,NYI,320,340,360
+Enchanted Totem,NYI,320,340,360
+Idol of Feline Ferocity,NYI,320,340,360
+Idol of Sidereal Wrath,NYI,320,340,360
+Idol of Ursin Power,NYI,320,340,360
+Libram of Righteousness,NYI,320,340,360
+Libram of Sanctity,NYI,320,340,360
+Libram of the Exorcist,NYI,320,340,360
+Lodestone of Retaliation,NYI,320,340,360
+Ruby-Encrusted Broach,NYI,320,340,360
+Speedstone,NYI,320,340,360
+Tear of the Dreamer,NYI,320,340,360
+Totem of Flowing Magma,NYI,320,340,360
+Totem of Pyroclastic Thunder,NYI,320,340,360
+Totem of Thunderous Strikes,NYI,320,340,360
+# Not used: no orange level was found, but the requirement is probably unknown
+# and not "never orange", so it shows "?".
+# Smelt Elementium,-,310,315,320

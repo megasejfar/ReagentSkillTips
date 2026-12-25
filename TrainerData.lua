@@ -221,7 +221,7 @@ ns.trainerNPCs = {
 
 -- Skill levels looked up by hand by the author (tools/manual-requirements.csv).
 -- A requirement collected at a trainer (ns.trainerReq) wins over these.
-ns.manualSource = "tools/manual-requirements.csv: 32 requirements, 9 never orange, 12 not yet implemented"
+ns.manualSource = "tools/manual-requirements.csv: 72 requirements, 12 never orange, 35 not yet implemented"
 
 -- [spellID] = the skill requirement
 ns.manualReq = {
@@ -256,9 +256,51 @@ ns.manualReq = {
     [1244648] = 215, -- Superior Discolored Healing Potion
     [7841] = 100, -- Swim Speed Potion
     [1249632] = 215, -- Viridian Dye
+    -- Blacksmithing
+    [3491] = 80, -- Big Bronze Knife
+    [2741] = 90, -- Bronze Axe
+    [9986] = 105, -- Bronze Greatsword
+    [2740] = 85, -- Bronze Mace
+    [2742] = 95, -- Bronze Shortsword
+    [9985] = 100, -- Bronze Warhammer
+    [14379] = 125, -- Golden Rod
+    [19667] = 125, -- Golden Skeleton Key
+    [3296] = 105, -- Heavy Bronze Mace
+    [3292] = 70, -- Heavy Copper Broadsword
+    [3337] = 100, -- Heavy Grinding Stone
+    [2674] = 100, -- Heavy Sharpening Stone
+    [3117] = 100, -- Heavy Weightstone
+    [8768] = 125, -- Iron Buckle
+    [2672] = 95, -- Patterned Bronze Bracers
+    [6517] = 85, -- Pearl-handled Dagger
+    [7817] = 70, -- Rough Bronze Boots
+    [2670] = 80, -- Rough Bronze Cuirass
+    [2668] = 80, -- Rough Bronze Leggings
+    [3328] = 85, -- Rough Bronze Shoulders
+    [2664] = 65, -- Runed Copper Bracers
+    [7818] = 75, -- Silver Rod
+    [19666] = 75, -- Silver Skeleton Key
+    [3331] = 105, -- Silvered Bronze Boots
+    [3333] = 110, -- Silvered Bronze Gauntlets
     -- Cooking
     [1229737] = 1, -- Basic Campfire
     [8604] = 1, -- Herb Baked Egg
+    -- Enchanting
+    [13937] = 240, -- Enchant 2H Weapon - Greater Impact
+    [13935] = 235, -- Enchant Boots - Agility
+    [1248497] = 190, -- Enchant Bracer - Agility
+    [13939] = 240, -- Enchant Bracer - Greater Strength
+    [7418] = 1, -- Enchant Bracer - Inferior Stamina
+    [7428] = 1, -- Enchant Bracer - Minor Deflect
+    [13941] = 245, -- Enchant Chest - Stats
+    [13917] = 230, -- Enchant Chest - Superior Intellect
+    [13948] = 250, -- Enchant Gloves - Minor Haste
+    [13905] = 230, -- Enchant Shield - Greater Spirit
+    [13943] = 245, -- Enchant Weapon - Greater Striking
+    [17181] = 250, -- Enchanted Leather
+    [1213610] = 300, -- Enchanted Repellent
+    [17180] = 250, -- Enchanted Thorium
+    [1213607] = 300, -- Scroll: Wrath of the Swarm
 }
 
 -- Recipes that are never orange: they start at the yellow level (shown as -)
@@ -267,15 +309,19 @@ ns.noOrange = {
     [1245250] = true, -- Elixir of Minor Force
     [1245246] = true, -- Minor Arcane Elixir
     [1250775] = true, -- Revealing Draught
+    -- Blacksmithing
+    [1245287] = true, -- Copper Rod
     -- Cooking
     [1270632] = true, -- Critter Cookie
     [1247741] = true, -- Spinefin Halibut
+    -- Enchanting
+    [430409] = true, -- Blackfathom Mana Oil
+    [1245320] = true, -- Dust to Motes
+    [1245321] = true, -- Novice's Practice Wand
     -- First Aid
     [10841] = true, -- Heavy Mageweave Bandage
     [18630] = true, -- Heavy Runecloth Bandage
     [18629] = true, -- Runecloth Bandage
-    -- Mining
-    [22967] = true, -- Smelt Elementium
 }
 
 -- Recipes that are not yet implemented in WoW: Forever (NYI)
@@ -290,8 +336,33 @@ ns.notImplemented = {
     [1213552] = true, -- Flask of Madness
     [1213548] = true, -- Flask of the Old Gods
     [1213544] = true, -- Flask of Unyielding Sorrow
+    -- Blacksmithing
+    [430397] = true, -- Blackfathom Sharpening Stone
+    [8366] = true, -- Ironforge Chain
+    [2671] = true, -- Rough Bronze Bracers
     -- Cooking
     [1255241] = true, -- Cleansing Stew
+    -- Enchanting
+    [1217203] = true, -- Enchant Bracer - Agility
+    [1217189] = true, -- Enchant Bracer - Spell Power
+    [1213616] = true, -- Enchant Chest - Living Stats
+    [1213635] = true, -- Enchanted Mushroom
+    [1213628] = true, -- Enchanted Prayer Tome
+    [1213600] = true, -- Enchanted Stopwatch
+    [1213633] = true, -- Enchanted Totem
+    [1216022] = true, -- Idol of Feline Ferocity
+    [1216020] = true, -- Idol of Sidereal Wrath
+    [1216024] = true, -- Idol of Ursin Power
+    [1216005] = true, -- Libram of Righteousness
+    [1216010] = true, -- Libram of Sanctity
+    [1216007] = true, -- Libram of the Exorcist
+    [1213598] = true, -- Lodestone of Retaliation
+    [1213603] = true, -- Ruby-Encrusted Broach
+    [1213593] = true, -- Speedstone
+    [1213595] = true, -- Tear of the Dreamer
+    [1216018] = true, -- Totem of Flowing Magma
+    [1216014] = true, -- Totem of Pyroclastic Thunder
+    [1216016] = true, -- Totem of Thunderous Strikes
     -- First Aid
     [30021] = true, -- Crystal Infused Bandage
     -- Mining

@@ -4,6 +4,14 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.12.3 – 2026-12-25
+- Skill levels looked up by the author for 29 more Blacksmithing recipes. 25 of them now have WoW: Forever's own skill requirement, which is 20 to 25 lower than the Vanilla one used until now. 17 recipes no longer show `*` (for example Bronze Mace, learned at 85 instead of 110), and 8 show a number instead of `?` (for example Heavy Grinding Stone 100 and Golden Skeleton Key 125).
+- Skill levels looked up by the author for 18 Enchanting recipes. 14 of them now show WoW: Forever's own skill requirement instead of `*` or `?` (for example Enchant Chest - Stats 245, Enchanted Thorium 250 and Enchanted Repellent 300).
+- Copper Rod, Dust to Motes, Novice's Practice Wand and Blackfathom Mana Oil are never orange, so they show `-` instead of `?`.
+- Smelt Elementium shows `?` again instead of `-`, because its skill requirement is not known. It is no longer red until 310.
+- Ironforge Chain, Blackfathom Sharpening Stone and Rough Bronze Bracers are not yet implemented in WoW: Forever, so they are no longer shown in tooltips. They are listed under Developer options.
+- 20 Enchanting recipes without a known skill requirement (`?`, 320, 340, 360) are also treated as not yet implemented, for example Speedstone, Enchanted Stopwatch and the new idols, librams and totems. Their skill levels are still shown in the list under Developer options.
+
 ## 1.12.2 – 2026-12-24
 - Recipes that are not yet implemented in WoW: Forever (NYI) are no longer shown in tooltips. They are still listed under Developer options.
 - Skill levels looked up by the author for 28 more Alchemy recipes. 19 skill requirements are now confirmed for WoW: Forever, so they no longer show `*` or `?` (for example Mana Potion 160, Greater Mana Potion 205 and Viridian Dye 215). Revealing Draught is never orange (`-`), and 8 elixirs and flasks are not yet implemented.

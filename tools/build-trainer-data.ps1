@@ -210,7 +210,10 @@ if (Test-Path -LiteralPath $Manual) {
         if (-not $byName.ContainsKey($name)) { $manualNotes.Add("$where findes ikke i Data.lua (sprunget over)"); continue }
         $cands = @($byName[$name])
 
-        if ($o -eq 'NYI') {
+        # NYI uden tal gælder alle opskrifter med navnet. Med tal (som bevares i
+        # listen) gælder rækken kun de opskrifter, tallene passer på.
+        $levels = @($cols | Select-Object -Skip 2 | Where-Object { $_ })
+        if ($o -eq 'NYI' -and $levels.Count -eq 0) {
             if ($cands.Count -gt 1) { $manualNotes.Add("$where har $($cands.Count) opskrifter med navnet; alle markeres som NYI") }
             foreach ($s in $cands) { $nyi[$s] = $true }
             $manualRows++
@@ -236,7 +239,9 @@ if (Test-Path -LiteralPath $Manual) {
         }
         if ($match.Count -gt 1) { $manualNotes.Add("$where passer med $($match.Count) opskrifter; alle får kravet") }
 
-        if ($o -eq '-') {
+        if ($o -eq 'NYI') {
+            foreach ($s in $match) { $nyi[$s] = $true }
+        } elseif ($o -eq '-') {
             foreach ($s in $match) { $noOrange[$s] = $true }
         } elseif ($o -match '^\d+$' -and [int]$o -ge 1 -and [int]$o -le 450) {
             $req = [int]$o
