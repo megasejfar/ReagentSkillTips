@@ -4,6 +4,13 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.12.4 – 2026-12-26
+- Skill levels looked up by the author for 27 Tailoring recipes, so no Tailoring recipe lacks its skill requirement any more.
+- Simple Black Dress, Red Mageweave Bag, Cindercloth Boots and the Black Mageweave boots, headband and shoulders can be learned at 200, and the Glacial recipes at 300 (they showed `?`). The Sylvan recipes are confirmed at 300 and no longer show `*`.
+- Felcloth Bag is learned at 285, when it is already green, so it shows `-` instead of `?`.
+- Copper Rod, Dust to Motes, Novice's Practice Wand, Elixir of Minor Force and Minor Arcane Elixir come with the profession, so they now show the requirement 1 instead of `-` and are no longer red for new characters. Brown Linen Shirt is confirmed at 1 and no longer shows `*`.
+- Green Woolen Robe, Boots of Darkness, Bolt of Qiraji Silk and the Vampiric, Dreamscale and Qiraji Silk recipes are not yet implemented in WoW: Forever, so they are no longer shown in tooltips. They are listed under Developer options.
+
 ## 1.12.3 – 2026-12-25
 - Skill levels looked up by the author for 29 more Blacksmithing recipes. 25 of them now have WoW: Forever's own skill requirement, which is 20 to 25 lower than the Vanilla one used until now. 17 recipes no longer show `*` (for example Bronze Mace, learned at 85 instead of 110), and 8 show a number instead of `?` (for example Heavy Grinding Stone 100 and Golden Skeleton Key 125).
 - Skill levels looked up by the author for 18 Enchanting recipes. 14 of them now show WoW: Forever's own skill requirement instead of `*` or `?` (for example Enchant Chest - Stats 245, Enchanted Thorium 250 and Enchanted Repellent 300).

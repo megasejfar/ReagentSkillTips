@@ -221,7 +221,7 @@ ns.trainerNPCs = {
 
 -- Skill levels looked up by hand by the author (tools/manual-requirements.csv).
 -- A requirement collected at a trainer (ns.trainerReq) wins over these.
-ns.manualSource = "tools/manual-requirements.csv: 72 requirements, 12 never orange, 35 not yet implemented"
+ns.manualSource = "tools/manual-requirements.csv: 99 requirements, 7 never orange, 47 not yet implemented"
 
 -- [spellID] = the skill requirement
 ns.manualReq = {
@@ -241,6 +241,7 @@ ns.manualReq = {
     [11467] = 240, -- Elixir of Greater Agility
     [11465] = 235, -- Elixir of Greater Intellect
     [3177] = 130, -- Elixir of Lesser Defense
+    [1245250] = 1, -- Elixir of Minor Force
     [3171] = 90, -- Elixir of Wisdom
     [7837] = 130, -- Fire Oil
     [1244647] = 155, -- Greater Discolored Healing Potion
@@ -251,6 +252,7 @@ ns.manualReq = {
     [3176] = 125, -- Lesser Troll's Blood Elixir
     [1249631] = 120, -- Magenta Dye
     [3452] = 160, -- Mana Potion
+    [1245246] = 1, -- Minor Arcane Elixir
     [11451] = 205, -- Oil of Immolation
     [17551] = 250, -- Stonescale Oil
     [1244648] = 215, -- Superior Discolored Healing Potion
@@ -263,6 +265,7 @@ ns.manualReq = {
     [2740] = 85, -- Bronze Mace
     [2742] = 95, -- Bronze Shortsword
     [9985] = 100, -- Bronze Warhammer
+    [1245287] = 1, -- Copper Rod
     [14379] = 125, -- Golden Rod
     [19667] = 125, -- Golden Skeleton Key
     [3296] = 105, -- Heavy Bronze Mace
@@ -286,6 +289,7 @@ ns.manualReq = {
     [1229737] = 1, -- Basic Campfire
     [8604] = 1, -- Herb Baked Egg
     -- Enchanting
+    [1245320] = 1, -- Dust to Motes
     [13937] = 240, -- Enchant 2H Weapon - Greater Impact
     [13935] = 235, -- Enchant Boots - Agility
     [1248497] = 190, -- Enchant Bracer - Agility
@@ -300,24 +304,42 @@ ns.manualReq = {
     [17181] = 250, -- Enchanted Leather
     [1213610] = 300, -- Enchanted Repellent
     [17180] = 250, -- Enchanted Thorium
+    [1245321] = 1, -- Novice's Practice Wand
     [1213607] = 300, -- Scroll: Wrath of the Swarm
+    -- Tailoring
+    [12073] = 200, -- Black Mageweave Boots
+    [12072] = 200, -- Black Mageweave Headband
+    [12074] = 200, -- Black Mageweave Shoulders
+    [3915] = 1, -- Brown Linen Shirt
+    [12088] = 200, -- Cindercloth Boots
+    [26086] = 285, -- Felcloth Bag
+    [28208] = 300, -- Glacial Cloak
+    [1223762] = 300, -- Glacial Cloak
+    [28205] = 300, -- Glacial Gloves
+    [1223764] = 300, -- Glacial Gloves
+    [28207] = 300, -- Glacial Vest
+    [1223760] = 300, -- Glacial Vest
+    [28209] = 300, -- Glacial Wrists
+    [1223766] = 300, -- Glacial Wrists
+    [12079] = 200, -- Red Mageweave Bag
+    [12077] = 200, -- Simple Black Dress
+    [28481] = 300, -- Sylvan Crown
+    [1213742] = 300, -- Sylvan Crown
+    [28482] = 300, -- Sylvan Shoulders
+    [1213740] = 300, -- Sylvan Shoulders
+    [28480] = 300, -- Sylvan Vest
+    [1213744] = 300, -- Sylvan Vest
 }
 
 -- Recipes that are never orange: they start at the yellow level (shown as -)
 ns.noOrange = {
     -- Alchemy
-    [1245250] = true, -- Elixir of Minor Force
-    [1245246] = true, -- Minor Arcane Elixir
     [1250775] = true, -- Revealing Draught
-    -- Blacksmithing
-    [1245287] = true, -- Copper Rod
     -- Cooking
     [1270632] = true, -- Critter Cookie
     [1247741] = true, -- Spinefin Halibut
     -- Enchanting
     [430409] = true, -- Blackfathom Mana Oil
-    [1245320] = true, -- Dust to Motes
-    [1245321] = true, -- Novice's Practice Wand
     -- First Aid
     [10841] = true, -- Heavy Mageweave Bandage
     [18630] = true, -- Heavy Runecloth Bandage
@@ -367,4 +389,17 @@ ns.notImplemented = {
     [30021] = true, -- Crystal Infused Bandage
     -- Mining
     [1213638] = true, -- Smelt Obsidian-Infused Thorium Bar
+    -- Tailoring
+    [1214173] = true, -- Bolt of Qiraji Silk
+    [8778] = true, -- Boots of Darkness
+    [1214306] = true, -- Dreamscale Bracers
+    [1214307] = true, -- Dreamscale Mitts
+    [7636] = true, -- Green Woolen Robe
+    [1213536] = true, -- Qiraji Silk Cape
+    [1213538] = true, -- Qiraji Silk Cloak
+    [1213540] = true, -- Qiraji Silk Drape
+    [1213534] = true, -- Qiraji Silk Scarf
+    [1213527] = true, -- Vampiric Cowl
+    [1213532] = true, -- Vampiric Robe
+    [1213530] = true, -- Vampiric Shawl
 }
