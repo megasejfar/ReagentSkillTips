@@ -4,6 +4,13 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.12.5 – 2026-12-28
+- Skill levels looked up by the author for 73 more Blacksmithing recipes, so no Blacksmithing recipe lacks its skill requirement any more. 34 of them now have WoW: Forever's own skill requirement, which is 20 to 25 lower than the Vanilla one used until now. 16 recipes no longer show `*` (for example Steel Breastplate, learned at 175 instead of 200), and 18 show a number instead of `?` (for example Heavy Mithril Shoulder 180, Dense Grinding Stone 225 and Arcanite Rod 250).
+- Black Grasp of the Destroyer, Icebane Bracers, Icebane Breastplate, Jagged Obsidian Shield, Obsidian Mail Tunic and Thick Obsidian Breastplate are confirmed at 300 and no longer show `*`.
+- Ornate Mithril Breastplate is learned at 240, and Ornate Mithril Boots and Helm at 245, when they are already yellow, so they show `-` instead of `?`.
+- Skill levels looked up by the author for 72 Engineering recipes, so no Engineering recipe lacks its skill requirement any more. 53 of them confirm the number the addon already used, so they no longer show `*` (for example Bronze Tube 105, Iron Grenade 175 and Mithril Tube 195), and Inlaid Mithril Cylinder Plans is learned at 205 instead of 200. Sandpaper (120), 9-60 Battery Pack (125), Tinkerbox (250), the three Tinkerbox recipes (260) and the three Tinker recipes (280) show a number instead of `?`.
+- 30 Blacksmithing recipes (for example Ironforge Gauntlets, Thorium Greatsword, Mithril Plate Gloves, Icebane Gauntlets, Blood Talon, Darkspear and the Ironvine, Razorspike and new Obsidian recipes), 9 Engineering recipes (Arcane Megabomb, Fiery Core Sharpshooter Rifle, G00 DV-1B3 Generator, The Fumigator, Tuned Force Reactive Disk and the Obsidian bomb, blasting powder, scope and shotgun) and Smelt Elementium are not yet implemented in WoW: Forever, so they are no longer shown in tooltips. They are listed under Developer options.
+
 ## 1.12.4 – 2026-12-26
 - Skill levels looked up by the author for 27 Tailoring recipes, so no Tailoring recipe lacks its skill requirement any more.
 - Simple Black Dress, Red Mageweave Bag, Cindercloth Boots and the Black Mageweave boots, headband and shoulders can be learned at 200, and the Glacial recipes at 300 (they showed `?`). The Sylvan recipes are confirmed at 300 and no longer show `*`.
