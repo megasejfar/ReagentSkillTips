@@ -221,7 +221,7 @@ ns.trainerNPCs = {
 
 -- Skill levels looked up by hand by the author (tools/manual-requirements.csv).
 -- A requirement collected at a trainer (ns.trainerReq) wins over these.
-ns.manualSource = "tools/manual-requirements.csv: 211 requirements, 7 never orange, 93 not yet implemented"
+ns.manualSource = "tools/manual-requirements.csv: 217 requirements, 7 never orange, 132 not yet implemented"
 
 -- [spellID] = the skill requirement
 ns.manualReq = {
@@ -419,6 +419,13 @@ ns.manualReq = {
     [1226207] = 260, -- Tinkerbox: Teleport
     [12591] = 200, -- Unstable Trigger
     [3942] = 125, -- Whirring Bronze Gizmo
+    -- Leatherworking
+    [24654] = 290, -- Blue Dragonscale Leggings
+    [10650] = 230, -- Dragonscale Breastplate
+    [10619] = 200, -- Dragonscale Gauntlets
+    [10630] = 205, -- Gauntlets of the Sea
+    [24655] = 255, -- Green Dragonscale Gauntlets
+    [10632] = 225, -- Helm of Fire
     -- Tailoring
     [12073] = 200, -- Black Mageweave Boots
     [12072] = 200, -- Black Mageweave Headband
@@ -546,6 +553,46 @@ ns.notImplemented = {
     [1213588] = true, -- Tuned Force Reactive Disk
     -- First Aid
     [30021] = true, -- Crystal Infused Bandage
+    -- Leatherworking
+    [28474] = true, -- Bramblewood Belt
+    [1213734] = true, -- Bramblewood Belt
+    [28473] = true, -- Bramblewood Boots
+    [1213736] = true, -- Bramblewood Boots
+    [28472] = true, -- Bramblewood Helm
+    [1213738] = true, -- Bramblewood Helm
+    [24703] = true, -- Dreamscale Breastplate
+    [1213751] = true, -- Dreamscale Breastplate
+    [1214303] = true, -- Dreamscale Kilt
+    [1213513] = true, -- Glowing Chitin Armor Kit
+    [28224] = true, -- Icy Scale Bracers
+    [1223778] = true, -- Icy Scale Bracers
+    [28222] = true, -- Icy Scale Breastplate
+    [1223774] = true, -- Icy Scale Breastplate
+    [28223] = true, -- Icy Scale Gauntlets
+    [1223776] = true, -- Icy Scale Gauntlets
+    [19093] = true, -- Onyxia Scale Cloak
+    [28221] = true, -- Polar Bracers
+    [1223784] = true, -- Polar Bracers
+    [28220] = true, -- Polar Gloves
+    [1223782] = true, -- Polar Gloves
+    [28219] = true, -- Polar Tunic
+    [1223780] = true, -- Polar Tunic
+    [1213521] = true, -- Razorbramble Cowl
+    [1213525] = true, -- Razorbramble Leathers
+    [1213523] = true, -- Razorbramble Shoulderpads
+    [24849] = true, -- Sandstalker Bracers
+    [1213717] = true, -- Sandstalker Bracers
+    [24851] = true, -- Sandstalker Breastplate
+    [1213723] = true, -- Sandstalker Breastplate
+    [24850] = true, -- Sandstalker Gauntlets
+    [1213720] = true, -- Sandstalker Gauntlets
+    [1213519] = true, -- Sharpened Chitin Armor Kit
+    [24846] = true, -- Spitfire Bracers
+    [1213726] = true, -- Spitfire Bracers
+    [24848] = true, -- Spitfire Breastplate
+    [1213731] = true, -- Spitfire Breastplate
+    [24847] = true, -- Spitfire Gauntlets
+    [1213728] = true, -- Spitfire Gauntlets
     -- Mining
     [22967] = true, -- Smelt Elementium
     [1213638] = true, -- Smelt Obsidian-Infused Thorium Bar

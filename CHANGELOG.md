@@ -4,6 +4,11 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.12.6 – 2026-12-29
+- Every recipe that is in WoW: Forever now has a known skill requirement, so no recipe in the tooltips shows `*` or `?` any more.
+- Skill levels looked up by the author for the last Leatherworking recipes. Dragonscale Gauntlets (200), Gauntlets of the Sea (205), Helm of Fire (225), Dragonscale Breastplate (230) and Green Dragonscale Gauntlets (255) show a number instead of `?`, and Blue Dragonscale Leggings is learned at 290 instead of 300 and no longer shows `*`.
+- The Bramblewood, Icy Scale, Polar, Razorbramble, Sandstalker and Spitfire recipes, Dreamscale Breastplate, Dreamscale Kilt, Onyxia Scale Cloak, Glowing Chitin Armor Kit and Sharpened Chitin Armor Kit are not yet implemented in WoW: Forever, so they are no longer shown in tooltips. They are listed under Developer options.
+
 ## 1.12.5 – 2026-12-28
 - Skill levels looked up by the author for 73 more Blacksmithing recipes, so no Blacksmithing recipe lacks its skill requirement any more. 34 of them now have WoW: Forever's own skill requirement, which is 20 to 25 lower than the Vanilla one used until now. 16 recipes no longer show `*` (for example Steel Breastplate, learned at 175 instead of 200), and 18 show a number instead of `?` (for example Heavy Mithril Shoulder 180, Dense Grinding Stone 225 and Arcanite Rod 250).
 - Black Grasp of the Destroyer, Icebane Bracers, Icebane Breastplate, Jagged Obsidian Shield, Obsidian Mail Tunic and Thick Obsidian Breastplate are confirmed at 300 and no longer show `*`.

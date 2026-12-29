@@ -287,6 +287,43 @@ Tuned Force Reactive Disk,NYI,315,322,330
 Fiery Core Sharpshooter Rifle,NYI,320,330,340
 Obsidian Scope,NYI,320,330,340
 Obsidian Shotgun,NYI,320,330,340
+Dragonscale Gauntlets,200,220,230,240
+Gauntlets of the Sea,205,225,235,245
+Helm of Fire,225,245,255,265
+Dragonscale Breastplate,230,250,260,270
+Green Dragonscale Gauntlets,255,275,285,295
+Blue Dragonscale Leggings,290,310,320,330
+Spitfire Gauntlets,NYI,305,315,325
+Sandstalker Gauntlets,NYI,310,320,330
+Sandstalker Breastplate,NYI,310,320,330
+Sandstalker Bracers,NYI,310,320,330
+Spitfire Bracers,NYI,310,320,330
+Spitfire Breastplate,NYI,310,320,330
+Bramblewood Helm,NYI,320,330,340
+Bramblewood Belt,NYI,320,330,340
+Bramblewood Boots,NYI,320,330,340
+Dreamscale Breastplate,NYI,320,330,340
+Dreamscale Kilt,NYI,320,330,340
+Glowing Chitin Armor Kit,NYI,320,330,340
+Icy Scale Breastplate,NYI,320,330,340
+Icy Scale Bracers,NYI,320,330,340
+Icy Scale Gauntlets,NYI,320,330,340
+Onyxia Scale Cloak,NYI,320,330,340
+Polar Bracers,NYI,320,330,340
+Polar Gloves,NYI,320,330,340
+Polar Tunic,NYI,320,330,340
+Razorbramble Cowl,NYI,320,330,340
+Razorbramble Leathers,NYI,320,330,340
+Razorbramble Shoulderpads,NYI,320,330,340
+Sharpened Chitin Armor Kit,NYI,320,330,340
+# The new editions (320/330/340) of the Spitfire and Sandstalker recipes above;
+# marked by the author together with the original ones.
+Spitfire Gauntlets,NYI,320,330,340
+Spitfire Bracers,NYI,320,330,340
+Spitfire Breastplate,NYI,320,330,340
+Sandstalker Gauntlets,NYI,320,330,340
+Sandstalker Bracers,NYI,320,330,340
+Sandstalker Breastplate,NYI,320,330,340
 # Marked as not yet implemented by the author because no orange level is known
 # (?/320/340/360). The levels are kept, so the rows can be used again later.
 Enchant Bracer - Agility,NYI,320,340,360

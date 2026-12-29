@@ -2739,7 +2739,7 @@ local function BuildSettingsContent(holder, opts)
         thumb:Hide()
         local empty = Text(child, 11, C.muted)
         empty:SetPoint("TOPLEFT", 6, -6)
-        empty:SetText("All recipes have WoW: Forever's own skill requirement.")
+        empty:SetText("No recipe is missing its skill requirement.")
         empty:Hide()
         ctl.missBox, ctl.missScroll, ctl.missChild, ctl.missThumb, ctl.missEmpty = box, scroll, child, thumb, empty
         ctl.missTop = y           -- boksens top i forhold til siden
