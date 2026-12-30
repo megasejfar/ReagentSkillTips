@@ -221,7 +221,7 @@ ns.trainerNPCs = {
 
 -- Skill levels looked up by hand by the author (tools/manual-requirements.csv).
 -- A requirement collected at a trainer (ns.trainerReq) wins over these.
-ns.manualSource = "tools/manual-requirements.csv: 217 requirements, 7 never orange, 132 not yet implemented"
+ns.manualSource = "tools/manual-requirements.csv: 218 requirements, 7 never orange, 130 not yet implemented"
 
 -- [spellID] = the skill requirement
 ns.manualReq = {
@@ -276,6 +276,7 @@ ns.manualReq = {
     [16639] = 225, -- Dense Grinding Stone
     [16641] = 225, -- Dense Sharpening Stone
     [16640] = 225, -- Dense Weightstone
+    [22757] = 300, -- Elemental Sharpening Stone
     [15972] = 155, -- Glinting Steel Dagger
     [14379] = 125, -- Golden Rod
     [7223] = 160, -- Golden Scale Bracers
@@ -486,7 +487,6 @@ ns.notImplemented = {
     [461716] = true, -- Deadly Heartseeker
     [461714] = true, -- Desecration
     [1214309] = true, -- Dreamscale Visor
-    [22757] = true, -- Elemental Sharpening Stone
     [27585] = true, -- Heavy Obsidian Belt
     [1213746] = true, -- Heavy Obsidian Belt
     [28243] = true, -- Icebane Gauntlets
@@ -570,7 +570,6 @@ ns.notImplemented = {
     [1223774] = true, -- Icy Scale Breastplate
     [28223] = true, -- Icy Scale Gauntlets
     [1223776] = true, -- Icy Scale Gauntlets
-    [19093] = true, -- Onyxia Scale Cloak
     [28221] = true, -- Polar Bracers
     [1223784] = true, -- Polar Bracers
     [28220] = true, -- Polar Gloves

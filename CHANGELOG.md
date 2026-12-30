@@ -4,6 +4,9 @@ Author: Fenthras
 Game: World of Warcraft: Forever (interface 16001)
 Requires: nothing (the recipe data is built in)
 
+## 1.12.7 – 2026-12-30
+- Elemental Sharpening Stone and Onyxia Scale Cloak are shown in tooltips again. They were marked as not yet implemented in WoW: Forever, but both are for sale in the auction house. Elemental Sharpening Stone is learned at 300, when it is already grey, so it shows `-`. The skill requirement for Onyxia Scale Cloak is not known yet, so it shows `?`.
+
 ## 1.12.6 – 2026-12-29
 - Every recipe that is in WoW: Forever now has a known skill requirement, so no recipe in the tooltips shows `*` or `?` any more.
 - Skill levels looked up by the author for the last Leatherworking recipes. Dragonscale Gauntlets (200), Gauntlets of the Sea (205), Helm of Fire (225), Dragonscale Breastplate (230) and Green Dragonscale Gauntlets (255) show a number instead of `?`, and Blue Dragonscale Leggings is learned at 290 instead of 300 and no longer shows `*`.

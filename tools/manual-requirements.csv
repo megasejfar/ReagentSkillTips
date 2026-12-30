@@ -182,7 +182,9 @@ Thorium Greatsword,NYI
 Truesilver Champion,235,260,272,285
 Bleakwood Hew,NYI
 Inlaid Thorium Hammer,NYI
-Elemental Sharpening Stone,NYI
+# No longer NYI: for sale in the auction house since December 2026. The plans
+# (item 18264) require 300 in WoW: Forever's client data.
+Elemental Sharpening Stone,300,275,285,295
 Rune Edge,NYI
 Black Grasp of the Destroyer,300,320,330,340
 Icebane Bracers,300,320,330,340
@@ -308,7 +310,9 @@ Glowing Chitin Armor Kit,NYI,320,330,340
 Icy Scale Breastplate,NYI,320,330,340
 Icy Scale Bracers,NYI,320,330,340
 Icy Scale Gauntlets,NYI,320,330,340
-Onyxia Scale Cloak,NYI,320,330,340
+# No longer NYI: for sale in the auction house since December 2026. The orange
+# level is not known yet.
+# Onyxia Scale Cloak,NYI,320,330,340
 Polar Bracers,NYI,320,330,340
 Polar Gloves,NYI,320,330,340
 Polar Tunic,NYI,320,330,340
